@@ -1,14 +1,14 @@
-// views.js — DOM rendering for every screen. Interactive elements carry
+// views.js - DOM rendering for every screen. Interactive elements carry
 // data-action attributes; main.js owns state and dispatches the actions.
 
 import { icons, icon } from './icons.js';
 import {
   countUp, drawIn, sweepGauge, replayEntrance, revealCards, motionReady,
 } from './anim.js';
-import { SCENES, moonSea } from './scenes.js';
+import { moonSea } from './scenes.js';
 import {
   gaugeSVG, energyCurveSVG, durationBarsSVG, debtTrendSVG, sleepTimesSVG,
-  dayMapSVG, stagebarHTML, attachChartTooltips, fmtDur, fmtClock,
+  stagebarHTML, attachChartTooltips, fmtDur, fmtClock,
 } from './charts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,19 +28,25 @@ export function showSplash(on) {
   $('splash').style.display = on ? '' : 'none';
 }
 
-export function showAuth({ backendNote }) {
-  $('auth').hidden = false;
-  $('app').hidden = true;
-  $('auth-note').textContent = backendNote;
-  const scene = $('auth-scene');
-  if (!scene.innerHTML) {
+// Exactly one of these is on screen: the app, the lock, or a problem.
+export function showScreen(name) {
+  for (const id of ['app', 'lock', 'problem']) $(id).hidden = id !== name;
+  const scene = $('lock-scene');
+  if (name !== 'app' && !scene.innerHTML) {
     scene.innerHTML = `<div class="scene on">${moonSea()}</div><div class="scene-vignette"></div>`;
   }
+  scene.hidden = name === 'app';
 }
 
-export function showApp() {
-  $('auth').hidden = true;
-  $('app').hidden = false;
+export function lockError(msg) {
+  $('lock-error').textContent = msg ?? '';
+  $('lock-error').hidden = !msg;
+}
+
+export function showProblem(title, text) {
+  $('problem-title').textContent = title;
+  $('problem-text').textContent = text;
+  showScreen('problem');
 }
 
 const VIEW_TITLES = {
@@ -69,9 +75,7 @@ export function switchView(view, subtitle = '') {
 
 export function setTopbar(view, vm, state) {
   const side = $('topbar-side');
-  if (view === 'sleep' && !state.isDemo) {
-    side.innerHTML = `<button class="btn primary small" data-action="add-session">${icons.plus} Add sleep</button>`;
-  } else if (view === 'today' && state.isDemo) {
+  if (view === 'today' && state.isDemo) {
     side.innerHTML = `<button class="btn small" data-action="exit-demo">Exit demo</button>`;
   } else {
     side.innerHTML = '';
@@ -108,7 +112,7 @@ export function greetingSubtitle(now, freshness) {
 // ---------------------------------------------------------------- today
 
 export function renderToday(vm) {
-  // hero: debt — the zone drives the card's whole treatment (aura color,
+  // hero: debt - the zone drives the card's whole treatment (aura color,
   // number gradient, pulse at the extremes)
   const hero = $('debt-hero');
   hero.classList.remove('zone-good', 'zone-moderate', 'zone-high', 'zone-zero');
@@ -147,62 +151,24 @@ export function renderToday(vm) {
   const missing = $('missing-chip');
   missing.hidden = vm.missingCount === 0;
   if (vm.missingCount > 0) {
-    missing.innerHTML = `${vm.missingCount} of 14 nights missing · <u data-action="goto-sleep">add</u>`;
+    missing.innerHTML = `${vm.confident ? `${vm.missingCount} of 14 nights missing` : `Rough guess: ${vm.known} of 14 nights so far`}`;
   }
 
   renderTonight(vm);
   renderEnergy(vm);
-  renderDayMap(vm);
   renderLastNight(vm);
 
   $('history-chart').innerHTML = durationBarsSVG(vm.nights14, vm.needMin);
   attachChartTooltips($('history-chart'));
 
-  const notes = [];
-  if (vm.isDemo) notes.push('Demo data — editing is disabled. Run the Shortcut to see your own sleep.');
-  if (vm.skipped > 0) notes.push(`${vm.skipped} row${vm.skipped === 1 ? '' : 's'} couldn't be read.`);
-  if (vm.inBedFallback) notes.push('No asleep records found — times shown are time in bed.');
-  $('data-note').textContent = notes.join(' ');
-  $('data-note').hidden = notes.length === 0;
-}
-
-export function renderLogNow(vm, timer) {
-  const card = $('lognow-card');
-  if (vm.isDemo) { card.hidden = true; return; }
-  card.hidden = false;
-  const body = $('lognow-body');
-  const sub = $('lognow-sub');
-  if (!timer) {
-    sub.textContent = '';
-    body.innerHTML = `
-      <div class="btn-row lognow-idle">
-        <button class="btn primary" data-action="timer-start" data-kind="sleep">${icons.moon} Going to sleep</button>
-        <button class="btn" data-action="timer-start" data-kind="nap">${icons.nap} Starting a nap</button>
-      </div>
-      <p class="sub">One tap now, one when you wake. Your ${fmtDur(vm.marginMin)} fall-asleep margin is applied automatically, and you confirm the times before anything is saved.</p>`;
-  } else {
-    const started = new Date(timer.startedAt);
-    const elapsed = Math.max(1, (vm.now - started) / 60000);
-    sub.innerHTML = `<span class="live-dot"></span> live`;
-    body.innerHTML = `
-      <div class="lognow-active">
-        <div>
-          <div class="tile-value">${timer.kind === 'nap' ? 'Napping' : 'Sleeping'} · ${fmtDur(elapsed)}</div>
-          <div class="sub">since ${fmtClock(started)}</div>
-        </div>
-        <div class="btn-row">
-          <button class="btn primary" data-action="timer-finish">${icons.sun} I'm awake</button>
-          <button class="btn small" data-action="timer-discard">Discard</button>
-        </div>
-      </div>`;
-  }
+  $('data-note').textContent = vm.isDemo ? 'Demo data, not your sleep.' : '';
+  $('data-note').hidden = !vm.isDemo;
 }
 
 function renderTonight(vm) {
   const { plan, schedule } = vm;
   const caffeinePassed = vm.now > plan.caffeineCutoff;
   const wakeSourceText = {
-    calendar: 'first event − prep',
     setting: 'your target',
     history: 'usual wake',
     default: 'default',
@@ -226,18 +192,15 @@ function renderTonight(vm) {
     </div>`;
 
   const mel = schedule.zones.find((z) => z.id === 'melatonin');
-  const basisText = {
-    fixed: 'your nightly setting',
-    'auto-calendar': 'sized to your free evening',
-    auto: 'auto pacing',
-  }[plan.repayBasis] ?? 'auto pacing';
   const parts = [];
-  if (plan.extraMin > 0) {
-    parts.push(`Tonight repays ${plan.extraMin} min of debt — ${basisText} — for ${fmtDur(plan.sleepMin)} ahead of a ${fmtClock(plan.wakeTarget)} wake.`);
-  } else if (vm.debtMin > 30 && plan.repayBasis === 'auto-calendar') {
-    parts.push(`Your evening is too tight to repay debt tonight — ${fmtDur(plan.sleepMin)} ahead of a ${fmtClock(plan.wakeTarget)} wake holds the line.`);
+  const wakeAt = fmtClock(plan.wakeTarget);
+  const late = (vm.now - plan.bedtime) / 60000;
+  if (late > 15 && vm.now < plan.wakeTarget) {
+    parts.push(`That bedtime has passed. Asleep now, you'd get ${fmtDur((plan.wakeTarget - vm.now) / 60000)} before ${wakeAt}.`);
+  } else if (plan.extraMin > 0) {
+    parts.push(`${fmtDur(plan.sleepMin)} before a ${wakeAt} wake. That includes ${plan.extraMin} min to pay down debt.`);
   } else {
-    parts.push(`No debt to repay — ${fmtDur(plan.sleepMin)} ahead of a ${fmtClock(plan.wakeTarget)} wake keeps you level.`);
+    parts.push(`${fmtDur(plan.sleepMin)} before a ${wakeAt} wake keeps you level.`);
   }
   if (mel) parts.push(`Melatonin window ${fmtClock(mel.start)}–${fmtClock(mel.end)}.`);
   $('tonight-note').textContent = parts.join(' ');
@@ -265,35 +228,8 @@ function renderEnergy(vm) {
     html += `<li class="nap-line">${icon('nap')}Best nap window
       <span class="when">${fmtClock(napSlot.start)} – ${fmtClock(napSlot.end)}</span></li>`;
   }
-  if (!html) html = `<li><span class="zone-dot dim"></span>Past bedtime — tomorrow's schedule appears in the morning.</li>`;
+  if (!html) html = `<li><span class="zone-dot dim"></span>Past bedtime, tomorrow's schedule appears in the morning.</li>`;
   list.innerHTML = html;
-}
-
-function renderDayMap(vm) {
-  const card = $('daymap-card');
-  const cal = vm.calendar;
-  if (!cal?.linked) { card.hidden = true; return; }
-  card.hidden = false;
-  const dip = vm.schedule.zones.find((z) => z.id === 'dip');
-  $('daymap-chart').innerHTML = dayMapSVG({
-    events: cal.todayEvents,
-    napSlot: vm.napSlot,
-    dip,
-    now: vm.now,
-    bedtime: vm.plan.bedtime,
-  });
-  attachChartTooltips($('daymap-chart'));
-  const n = cal.todayEvents.length;
-  $('daymap-sub').textContent = cal.error
-    ? ''
-    : n === 0
-      ? 'no timed events today'
-      : `${n} event${n === 1 ? '' : 's'} · day starts ${fmtClock(cal.todayEvents[0].start)}`;
-  $('daymap-note').textContent = cal.error
-    ? cal.error
-    : vm.napSlot
-      ? `Free for a ${vm.napSlot.durationMin}-minute nap at ${fmtClock(vm.napSlot.start)}${vm.napSlot.constrained ? ' — the best gap in your dip window' : ' — your whole dip window is open'}.`
-      : 'No usable nap gap in your dip window today.';
 }
 
 function renderLastNight(vm) {
@@ -302,7 +238,7 @@ function renderLastNight(vm) {
   const body = $('lastnight-body');
   if (!night) {
     dateEl.textContent = '';
-    body.innerHTML = `<p class="sub">No sleep recorded yet. Run the Shortcut after a night's sleep, or add one manually in the Sleep tab.</p>`;
+    body.innerHTML = `<p class="sub">Nothing from your Fitbit yet. Wear it tonight and it will show up here in the morning.</p>`;
     return;
   }
   const isToday = night === vm.nights14[0];
@@ -317,7 +253,7 @@ function renderLastNight(vm) {
   const chips = [];
   if (main?.efficiency != null) chips.push(`${Math.round(main.efficiency * 100)}% efficient`);
   for (const nap of night.naps) chips.push(`nap ${fmtDur(nap.asleepMin)} · ${fmtClock(new Date(nap.start))}`);
-  if (main?.row?.source === 'manual') chips.push('edited');
+  if (main?.row?.source === 'seed') chips.push('from RISE');
 
   body.innerHTML = `
     <div class="ln-main">
@@ -334,132 +270,6 @@ function renderLastNight(vm) {
     ${main?.hasStages ? stagebarHTML(main.stages) : ''}`;
 }
 
-// -------------------------------------------------------------- friends
-
-const boardRowHTML = (row) => `
-  <div class="board-row ${row.isMe ? 'me' : ''} ${row.stale ? 'stale' : ''}">
-    <span class="board-rank">${row.rank === 1 ? icons.trophy : row.rank}</span>
-    <span class="board-name">${esc(row.name)}${row.handle && !row.isMe ? ` <span class="sub">@${esc(row.handle)}</span>` : ''}
-      ${row.stale ? '<span class="sub"> · quiet lately</span>' : ''}</span>
-    <span class="board-nums">
-      <strong>${(row.debtMin / 60).toFixed(1)}h</strong>
-      ${row.energy != null ? `<span class="sub">${row.energy}</span>` : ''}
-    </span>
-  </div>`;
-
-// The Today leaderboard card. `social` is main.js's social state.
-export function renderFriends(vm, social) {
-  const card = $('friends-card');
-  const body = $('friends-body');
-  const sub = $('friends-sub');
-  card.hidden = false;
-  sub.textContent = '';
-
-  if (vm.isDemo || !social.supported) {
-    const board = social.demoBoard;
-    body.innerHTML = `
-      ${board.map(boardRowHTML).join('')}
-      <p class="sub">${social.supported
-    ? 'Sample board — sign in and add friends to race for real.'
-    : 'Sample board — friends go live once the backend is set up (README, 10 minutes).'}</p>`;
-    sub.textContent = 'preview';
-    return;
-  }
-  if (!social.user) {
-    body.innerHTML = `
-      <p class="sub">Race your friends to the good zone — lowest sleep debt leads the board. Only your debt and energy numbers are shared, never your sleep times.</p>
-      <div class="btn-row"><button class="btn primary small" data-action="go-auth">Sign in</button></div>`;
-    return;
-  }
-  if (!social.profile?.handle) {
-    body.innerHTML = `
-      <p class="sub">Pick a handle so friends can find you:</p>
-      <div class="handle-row">
-        <input id="handle-input" maxlength="20" placeholder="e.g. connor_sleeps" spellcheck="false" autocapitalize="off" />
-        <button class="btn primary small" data-action="save-handle">Claim</button>
-      </div>
-      <p class="sub error" id="handle-error" hidden></p>`;
-    return;
-  }
-
-  const incoming = social.connections?.incoming ?? [];
-  const board = social.board ?? [];
-  sub.innerHTML = `@${esc(social.profile.handle)}`;
-  body.innerHTML = `
-    ${incoming.length ? `<div class="pending-strip">${icons.friends} ${incoming.length} request${incoming.length === 1 ? '' : 's'} waiting
-      <button class="btn small" data-action="goto-settings">Review</button></div>` : ''}
-    ${board.length > 1
-    ? board.map(boardRowHTML).join('')
-    : `<p class="sub">No friends on the board yet — find them by handle in Settings → Friends.</p>`}
-    <div class="btn-row"><button class="btn small" data-action="goto-settings">${icons.friends} Manage friends</button></div>`;
-}
-
-// Settings → Friends management.
-export function renderSocialSettings(social) {
-  const body = $('social-body');
-  if (!social.supported) {
-    body.innerHTML = `<p class="sub">Friends need accounts — set up the backend (README, 10 minutes, free) and this turns on: find friends by handle, and compare sleep debt on the Today leaderboard. Only headline numbers are ever shared.</p>`;
-    return;
-  }
-  if (!social.user) {
-    body.innerHTML = `<p class="sub">Sign in to claim a handle and add friends.</p>`;
-    return;
-  }
-  const c = social.connections ?? { friends: [], incoming: [], outgoing: [] };
-  const handlePart = social.profile?.handle
-    ? `<div class="setting-row"><span>Your handle</span><span class="setting-controls"><code>@${esc(social.profile.handle)}</code></span></div>`
-    : `<p class="sub">Claim a handle so friends can find you:</p>
-       <div class="handle-row">
-         <input id="handle-input" maxlength="20" placeholder="e.g. connor_sleeps" spellcheck="false" autocapitalize="off" />
-         <button class="btn primary small" data-action="save-handle">Claim</button>
-       </div>
-       <p class="sub error" id="handle-error" hidden></p>`;
-
-  body.innerHTML = `
-    ${handlePart}
-    <p class="sub">Add a friend by their exact handle:</p>
-    <div class="handle-row">
-      <input id="friend-search" maxlength="20" placeholder="@their_handle" spellcheck="false" autocapitalize="off" />
-      <button class="btn small" data-action="friend-search">Find</button>
-    </div>
-    <div id="friend-search-result"></div>
-    ${c.incoming.length ? `<p class="card-label" style="margin-top:18px">Requests</p>` + c.incoming.map((f) => `
-      <div class="board-row">
-        <span class="board-name">${esc(f.displayName || f.handle)} <span class="sub">@${esc(f.handle)}</span></span>
-        <span class="setting-controls">
-          <button class="btn primary small" data-action="friend-accept" data-id="${esc(f.friendshipId)}">Accept</button>
-          <button class="btn small" data-action="friend-remove" data-id="${esc(f.friendshipId)}">Decline</button>
-        </span>
-      </div>`).join('') : ''}
-    ${c.outgoing.length ? `<p class="card-label" style="margin-top:18px">Sent</p>` + c.outgoing.map((f) => `
-      <div class="board-row">
-        <span class="board-name">@${esc(f.handle)} <span class="sub">pending</span></span>
-        <button class="btn small" data-action="friend-remove" data-id="${esc(f.friendshipId)}">Cancel</button>
-      </div>`).join('') : ''}
-    ${c.friends.length ? `<p class="card-label" style="margin-top:18px">Friends</p>` + c.friends.map((f) => `
-      <div class="board-row">
-        <span class="board-name">${esc(f.displayName || f.handle)} <span class="sub">@${esc(f.handle)}</span></span>
-        <button class="btn small" data-action="friend-remove" data-id="${esc(f.friendshipId)}">Remove</button>
-      </div>`).join('') : ''}
-    <p class="sub">Friends see your sleep-debt and energy numbers only — never your sleep times or log.</p>`;
-}
-
-export function friendSearchResult(result, error) {
-  const el = $('friend-search-result');
-  if (error) { el.innerHTML = `<p class="sub error">${esc(error)}</p>`; return; }
-  if (!result) { el.innerHTML = '<p class="sub">No one by that handle.</p>'; return; }
-  el.innerHTML = `
-    <div class="board-row">
-      <span class="board-name">${esc(result.displayName || result.handle)} <span class="sub">@${esc(result.handle)}</span></span>
-      <button class="btn primary small" data-action="friend-request" data-id="${esc(result.userId)}">${icons.plus} Add</button>
-    </div>`;
-}
-
-export function handleError(msg) {
-  const el = $('handle-error');
-  if (el) { el.textContent = msg ?? ''; el.hidden = !msg; }
-}
-
 // ---------------------------------------------------------------- sleep
 
 export function renderSleepLog(vm, visibleCount = 4) {
@@ -471,7 +281,7 @@ export function renderSleepLog(vm, visibleCount = 4) {
   $('log-summary').innerHTML = `
     <span class="chip">${withData.length} of 14 nights</span>
     ${withData.length ? `<span class="chip">avg ${fmtDur(avg)}</span>` : ''}
-    ${vm.isDemo ? '<span class="chip dim">demo — read-only</span>' : ''}`;
+    ${vm.isDemo ? '<span class="chip dim">demo</span>' : ''}`;
 
   const shown = nights.slice(0, visibleCount);
   const hidden = nights.length - shown.length;
@@ -486,24 +296,14 @@ export function renderSleepLog(vm, visibleCount = 4) {
     const date = night.date.toLocaleDateString([], { month: 'short', day: 'numeric' });
     const isToday = night === nights[0];
 
-    let pills;
-    if (!night.hasData) {
-      pills = vm.isDemo ? '<span class="sub">no data</span>'
-        : `<button class="pill add" data-action="add-night" data-date="${night.key}">${icons.plus} Add sleep</button>`;
-    } else {
-      pills = night.sessions.map((s) => {
+    const pills = night.hasData
+      ? night.sessions.map((s) => {
         const label = s.isNap
           ? `${icons.nap} ${fmtClock(new Date(s.start))} · ${fmtDur(s.asleepMin)}`
           : `${icons.moon} ${fmtClock(new Date(s.start))} – ${fmtClock(new Date(s.end))}`;
-        const edited = s.row?.source === 'manual' ? '<i class="edit-dot" title="edited"></i>' : '';
-        return vm.isDemo
-          ? `<span class="pill">${label}${edited}</span>`
-          : `<button class="pill" data-action="edit-session" data-id="${esc(s.id)}">${label}${edited}</button>`;
-      }).join('');
-      if (!vm.isDemo) {
-        pills += `<button class="pill add" data-action="add-night" data-date="${night.key}" aria-label="Add to ${date}">${icons.plus}</button>`;
-      }
-    }
+        return `<span class="pill">${label}</span>`;
+      }).join('')
+      : '<span class="sub">no data</span>';
 
     return `
       <article class="card log-night ${night.hasData ? '' : 'empty'}">
@@ -512,7 +312,7 @@ export function renderSleepLog(vm, visibleCount = 4) {
           <span class="sub">${date}</span>
         </div>
         <div class="log-body">
-          <div class="log-total">${night.hasData ? fmtDur(night.totalMin) : '—'}
+          <div class="log-total">${night.hasData ? fmtDur(night.totalMin) : '-'}
             ${night.hasData && night.totalMin >= vm.needMin ? `<span class="ok">${icons.check}</span>` : ''}
           </div>
           <div class="log-pills">${pills}</div>
@@ -524,7 +324,7 @@ export function renderSleepLog(vm, visibleCount = 4) {
 // --------------------------------------------------------------- trends
 
 // RISE-style "every night" list: exact bed/wake times and that morning's
-// debt reading, tappable into the editor. Detailed mode only.
+// debt reading, in Detailed mode only.
 function renderTrendData(vm, nights, series, advanced, rowsExpanded) {
   const card = $('trend-data-card');
   const withData = nights
@@ -542,7 +342,7 @@ function renderTrendData(vm, nights, series, advanced, rowsExpanded) {
       : n.date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     const times = main
       ? `${fmtClock(new Date(main.start))} – ${fmtClock(new Date(main.end))}`
-      : '—';
+      : '-';
     const napNote = n.naps.length && n.mainSession
       ? ` <span class="nl-nap">+${fmtDur(n.naps.reduce((t, s) => t + s.asleepMin, 0))} nap</span>`
       : '';
@@ -552,9 +352,7 @@ function renderTrendData(vm, nights, series, advanced, rowsExpanded) {
         <span class="nl-slept">${fmtDur(n.totalMin)}</span>
         <span class="nl-debt ${debt <= 300 ? 'good-text' : 'error'}">${(debt / 60).toFixed(1)}h debt</span>
       </span>`;
-    return vm.isDemo || !main?.id
-      ? `<div class="night-row">${inner}</div>`
-      : `<button class="night-row" data-action="edit-session" data-id="${esc(main.id)}">${inner}${icons.chevronRight}</button>`;
+    return `<div class="night-row">${inner}</div>`;
   }).join('');
 
   const more = withData.length > limit
@@ -585,7 +383,7 @@ export function renderTrends(vm, rangeDays, detail = 'clean', rowsExpanded = fal
   const avgDebt = series.reduce((t, v) => t + v, 0) / Math.max(1, series.length);
 
   $('trend-stats').innerHTML = `
-    <div class="stat"><span class="stat-v">${withData.length ? fmtDur(avg) : '—'}</span><span class="stat-l">avg sleep</span></div>
+    <div class="stat"><span class="stat-v">${withData.length ? fmtDur(avg) : '-'}</span><span class="stat-l">avg sleep</span></div>
     <div class="stat"><span class="stat-v">${(avgDebt / 60).toFixed(1)}h</span><span class="stat-l">avg debt</span></div>
     <div class="stat"><span class="stat-v">${withData.length}<span class="stat-dim">/${nights.length}</span></span><span class="stat-l">nights logged</span></div>`;
 
@@ -608,237 +406,35 @@ export function renderTrends(vm, rangeDays, detail = 'clean', rowsExpanded = fal
 
 // ------------------------------------------------------------- settings
 
-export function renderSettings(state, vm) {
-  const s = state.settings;
+const clockFromMin = (min) => fmtClock(new Date(2026, 0, 1, 0, min));
 
-  // account
-  const acct = $('acct-body');
-  if (state.api.mode === 'supabase' && state.user) {
-    acct.innerHTML = `
-      <div class="setting-row"><span>${icon('user')} ${esc(state.user.email)}</span>
-        <button class="btn small" data-action="sign-out">${icons.logout} Sign out</button></div>
-      <label class="field"><span>Display name</span>
-        <input id="display-name" value="${esc(s.displayName ?? '')}" placeholder="optional" data-action-change="save-name" /></label>
-      <p class="sub">Synced to your account — your data follows you to any device.</p>`;
-  } else if (state.api.mode === 'supabase') {
-    acct.innerHTML = `
-      <div class="setting-row"><span>${icon('user')} Guest</span>
-        <button class="btn primary small" data-action="go-auth">Sign in</button></div>
-      <p class="sub">Guest data lives only in this browser. Sign in to sync it to an account — existing local sessions merge in automatically.</p>`;
-  } else {
-    acct.innerHTML = `
-      <div class="setting-row"><span>${icon('user')} Local mode</span></div>
-      <label class="field"><span>Your name</span>
-        <input id="display-name" value="${esc(s.displayName ?? '')}" placeholder="for the morning greeting" /></label>
-      <p class="sub">No backend configured, so data lives in this browser. The README's "Set up the backend" section (10 minutes, free) enables accounts and sync.</p>`;
-  }
+// Settings live in config.json, because the widget is worked out on GitHub
+// and has to use the same ones.
+export function renderSettings({ settings: s, widget, isDemo }, vm) {
+  const row = (label, value) =>
+    `<div class="setting-row"><span>${label}</span><span class="setting-controls">${esc(value)}</span></div>`;
+  $('settings-plan').innerHTML = [
+    row('Sleep need', fmtDur(s.needMin)),
+    row('Wake target', s.wakeTargetMin == null
+      ? `your usual, about ${fmtClock(vm.plan.wakeTarget)}` : clockFromMin(s.wakeTargetMin)),
+    row('Last caffeine', `${fmtDur(s.caffeineGapMin)} before bed`),
+    row('Debt repayment', s.repayMode === 'fixed' ? `${fmtDur(s.repayFixedMin)} a night` : 'automatic, up to 1h a night'),
+    row('Debt model', s.debtMode === 'plain' ? 'every night counts the same' : 'recent nights count more'),
+  ].join('');
 
-  // need
-  $('need-value').textContent = fmtDur(s.needMin);
-  const sug = $('need-suggestion');
-  if (vm.suggestion != null && Math.abs(vm.suggestion - s.needMin) >= 5 && !state.isDemo) {
-    sug.hidden = false;
-    $('suggestion-value').textContent = fmtDur(vm.suggestion);
-  } else {
-    sug.hidden = true;
-  }
-
-  // tonight plan settings
-  const wakeInput = $('wake-target');
-  const auto = s.wakeTargetMin == null;
-  $('wake-auto').checked = auto;
-  wakeInput.disabled = auto;
-  const wakeShow = auto ? vm.plan.wakeTarget : null;
-  wakeInput.value = auto
-    ? `${String(wakeShow.getHours()).padStart(2, '0')}:${String(wakeShow.getMinutes()).padStart(2, '0')}`
-    : `${String(Math.floor(s.wakeTargetMin / 60)).padStart(2, '0')}:${String(s.wakeTargetMin % 60).padStart(2, '0')}`;
-  $('caff-value').textContent = `${(s.caffeineGapMin / 60).toFixed(s.caffeineGapMin % 60 ? 1 : 0)}h`;
-  $('prep-row').hidden = !state.calendarConfigured;
-  $('prep-value').textContent = `${s.prepBufferMin}m`;
-
-  // repayment + fall-asleep margin
-  for (const b of document.querySelectorAll('#repay-mode button')) {
-    b.classList.toggle('active', b.dataset.repay === s.repayMode);
-  }
-  $('repay-fixed-row').hidden = s.repayMode !== 'fixed';
-  $('repay-value').textContent = fmtDur(s.repayFixedMin);
-  $('repay-note').textContent = s.repayMode === 'fixed'
-    ? `Every night aims for +${fmtDur(s.repayFixedMin)} beyond your need until the debt is gone.`
-    : state.calendar.linked
-      ? 'Auto sizes tonight’s extra sleep to your debt and to the evening your calendar actually leaves free.'
-      : 'Auto repays about a fifth of your debt per night, capped at an hour. Link your calendar to size it to your real evenings.';
-  $('margin-value').textContent = `${s.sleepOnsetMarginMin}m`;
-
-  // debt model
-  for (const b of document.querySelectorAll('#debt-mode button')) {
-    b.classList.toggle('active', b.dataset.mode === s.debtMode);
-  }
-  $('debt-mode-note').textContent = s.debtMode === 'weighted'
-    ? 'Recent nights matter more (last night ≈ 15%) — the RISE-style headline.'
-    : 'A literal sum of the last 14 nightly deficits.';
-
-  // calendar
-  const cal = $('cal-body');
-  if (!state.calendarConfigured) {
-    cal.innerHTML = `<p class="sub">Not set up yet. Add a Google OAuth client ID to <code>js/config.js</code> (README: "Set up the calendar link") to plan naps and bedtime around your real day.</p>`;
-  } else if (state.calendar.linked) {
-    cal.innerHTML = `
-      <div class="setting-row"><span>${icon('check')} Linked</span>
-        <span class="setting-controls">
-          <button class="btn small" data-action="cal-refresh">Refresh</button>
-          <button class="btn small" data-action="cal-unlink">Unlink</button>
-        </span></div>
-      <p class="sub">Read-only. Events are fetched by this browser and never sent anywhere else.</p>`;
-  } else {
-    cal.innerHTML = `
-      <div class="setting-row"><span>${icon('calendar')} Not linked</span>
-        <button class="btn primary small" data-action="cal-link">${icons.link} Link calendar</button></div>
-      <p class="sub">Optional. Your first event anchors the day, nap windows dodge your meetings, and bedtime accounts for tomorrow's start. ${state.calendar.error ? `<span class="error">${esc(state.calendar.error)}</span>` : ''}</p>`;
-  }
-
-  $('url-snippet').textContent = `${state.baseUrl}#v=1&need=${s.needMin}&d=`;
+  const checked = widget?.at ? new Date(widget.at) : null;
+  $('settings-sync').innerHTML = [
+    row('Latest sleep', vm.freshness ? dayAndClock(vm.freshness) : 'none yet'),
+    row('Last change', checked && !isDemo ? dayAndClock(checked) : isDemo ? 'demo' : 'unknown'),
+    row('Google Health', isDemo ? 'demo' : widget?.problem ? 'needs attention' : 'connected'),
+  ].join('');
 }
 
-// --------------------------------------------------------------- editor
+const dayAndClock = (d) =>
+  `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtClock(d)}`;
 
-const toLocalInput = (d) => {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
-export function openEditor({ row = null, defaultDateKey = null, prefill = null, note = null, title = null, now = new Date() }) {
-  const dlg = $('editor');
-  const isNew = !row;
-  $('editor-title').textContent = title
-    ?? (isNew ? 'Add sleep' : row.kind === 'nap' ? 'Edit nap' : 'Edit sleep');
-  $('edit-delete').hidden = isNew;
-  $('edit-error').hidden = true;
-  $('edit-note').textContent = note ?? '';
-  $('edit-note').hidden = !note;
-
-  let start;
-  let end;
-  let kind;
-  if (row) {
-    start = row.start; end = row.end; kind = row.kind;
-  } else if (prefill) {
-    start = prefill.start; end = prefill.end; kind = prefill.kind ?? 'sleep';
-  } else if (defaultDateKey) {
-    const [y, m, d] = defaultDateKey.split('-').map(Number);
-    end = new Date(y, m - 1, d, 7, 0);
-    start = new Date(end.getTime() - 8 * 3600000);
-    kind = 'sleep';
-  } else {
-    end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 7, 0);
-    start = new Date(end.getTime() - 8 * 3600000);
-    kind = 'sleep';
-  }
-  $('edit-start').value = toLocalInput(start);
-  $('edit-end').value = toLocalInput(end);
-  setEditorKind(kind);
-  updateEditorDuration();
-  dlg.returnValue = '';
-  dlg.showModal();
-  return { rowId: row?.id ?? null };
-}
-
-export function setEditorKind(kind) {
-  for (const b of document.querySelectorAll('#edit-kind button')) {
-    b.classList.toggle('active', b.dataset.kind === kind);
-  }
-}
-
-export function editorKind() {
-  return document.querySelector('#edit-kind button.active')?.dataset.kind ?? 'sleep';
-}
-
-export function editorValues() {
-  const start = new Date($('edit-start').value);
-  const end = new Date($('edit-end').value);
-  return { start, end, kind: editorKind() };
-}
-
-export function updateEditorDuration() {
-  const { start, end } = editorValues();
-  const el = $('edit-duration');
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
-    el.textContent = '';
-    return;
-  }
-  el.textContent = `Duration ${fmtDur((end - start) / 60000)}`;
-}
-
-export function editorError(msg) {
-  const el = $('edit-error');
-  el.textContent = msg;
-  el.hidden = !msg;
-}
-
-export function closeEditor() {
-  $('editor').close();
-}
-
-// ---------------------------------------------------------- onboarding
-
-export function showOnboarding({ canLogin }) {
-  const ob = $('onboarding');
-  ob.hidden = false;
-  $('auth').hidden = true;
-  $('app').hidden = true;
-  $('ob-skip').textContent = canLogin ? 'Log in' : 'Skip';
-
-  // One dusk scene per slide, crossfading as the carousel moves.
-  $('ob-scenes').innerHTML = SCENES
-    .map((scene, i) => `<div class="scene ${i === 0 ? 'on' : ''}">${scene()}</div>`)
-    .join('') + '<div class="scene-vignette"></div>';
-
-  const track = $('ob-track');
-  const slides = [...track.children];
-  const dots = $('ob-dots');
-  dots.innerHTML = slides.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('');
-
-  const sync = () => {
-    const idx = obIndex();
-    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === idx));
-    document.querySelectorAll('#ob-scenes .scene').forEach((s, i) => s.classList.toggle('on', i === idx));
-    $('ob-next').textContent = idx === slides.length - 1 ? "Let's get started" : 'Next';
-  };
-  track.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
-  sync();
-}
-
-export function obIndex() {
-  const track = $('ob-track');
-  return Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-}
-
-export function obAdvance() {
-  const track = $('ob-track');
-  const slides = track.children.length;
-  const idx = obIndex();
-  if (idx >= slides - 1) return true; // finished
-  track.scrollTo({ left: (idx + 1) * track.clientWidth, behavior: 'smooth' });
-  return false;
-}
-
-export function hideOnboarding() {
-  $('onboarding').hidden = true;
-}
-
-// ------------------------------------------------------------- auth ui
-
-export function authBusy(on) {
-  for (const id of ['auth-signin', 'auth-signup', 'auth-magic']) $(id).disabled = on;
-}
-
-export function authError(msg) {
-  $('auth-error').textContent = msg ?? '';
-  $('auth-error').hidden = !msg;
-  $('auth-info').hidden = true;
-}
-
-export function authInfo(msg) {
-  $('auth-info').textContent = msg ?? '';
-  $('auth-info').hidden = !msg;
-  $('auth-error').hidden = true;
+// One line above everything when the numbers can't be trusted as current.
+export function renderAlert(text) {
+  $('alert').textContent = text ?? '';
+  $('alert').hidden = !text;
 }

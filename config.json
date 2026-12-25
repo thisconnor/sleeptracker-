@@ -1,0 +1,10 @@
+{
+  "name": "Connor",
+  "timeZone": "America/Los_Angeles",
+  "needMin": 480,
+  "wakeTargetMin": null,
+  "caffeineGapMin": 600,
+  "repayMode": "auto",
+  "repayFixedMin": 30,
+  "debtMode": "weighted"
+}

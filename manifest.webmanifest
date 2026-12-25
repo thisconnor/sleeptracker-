@@ -1,7 +1,7 @@
 {
-  "name": "Sleep Check-in",
+  "name": "Sleep",
   "short_name": "Sleep",
-  "description": "Sleep debt, energy schedule, and tonight's plan — from your own Apple Health data.",
+  "description": "Sleep debt, energy and tonight's plan from a Fitbit Air.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

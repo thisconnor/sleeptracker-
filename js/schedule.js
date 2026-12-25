@@ -1,4 +1,4 @@
-// schedule.js — the daily energy schedule, anchored to today's wake time.
+// schedule.js - the daily energy schedule, anchored to today's wake time.
 // Pure module: no DOM access.
 //
 // A credible approximation of RISE's circadian energy curve (two-process

@@ -1,4 +1,4 @@
-// metrics.js — sleep debt, energy potential, need suggestion, consistency.
+// metrics.js - sleep debt, energy potential, need suggestion, consistency.
 // Pure module: no DOM access.
 //
 // The debt model follows RISE's published methodology: a rolling 14-night
@@ -10,23 +10,32 @@
 export const DEBT_GOOD_MAX_MIN = 5 * 60;
 export const DEBT_MODERATE_MAX_MIN = 10 * 60;
 
-// mode 'weighted' = RISE-style recency weighting (default);
-// mode 'plain'    = literal cumulative sum of the last-14-night deficits.
+// Below this many recorded nights out of 14, the number is a rough guess.
+export const CONFIDENT_NIGHTS = 7;
+export const knownNights = (nights) => nights.filter((n) => n.hasData).length;
+
+// mode 'weighted' = recent nights count more (default);
+// mode 'plain'    = every night counts the same.
+//
+// A night with no data is unknown, not perfect. With 7+ recorded nights,
+// the gaps are assumed to look like the nights we do know. With fewer, that
+// assumption is phased in, so one bad first night can't read as huge debt.
 export function sleepDebtMin(nights, needMin, mode = 'weighted') {
-  if (mode === 'plain') {
-    let total = 0;
-    for (const n of nights) if (n.hasData) total += needMin - n.totalMin;
-    return Math.max(0, total);
-  }
-  let weighted = 0;
-  let sumW = 0;
-  for (let i = 0; i < nights.length; i++) {
-    const w = Math.exp(-i / 7);
-    sumW += w;
-    if (nights[i].hasData) weighted += w * (needMin - nights[i].totalMin);
-  }
-  if (sumW === 0) return 0;
-  return Math.max(0, (nights.length * weighted) / sumW);
+  let owed = 0;
+  let knownW = 0;
+  let allW = 0;
+  nights.forEach((n, i) => {
+    const w = mode === 'plain' ? 1 : Math.exp(-i / 7);
+    allW += w;
+    if (!n.hasData) return;
+    knownW += w;
+    owed += w * (needMin - n.totalMin);
+  });
+  if (knownW === 0) return 0;
+  const gapsPerfect = (nights.length * owed) / allW;
+  const gapsTypical = (nights.length * owed) / knownW;
+  const trust = Math.min(1, knownNights(nights) / CONFIDENT_NIGHTS);
+  return Math.max(0, trust * gapsTypical + (1 - trust) * gapsPerfect);
 }
 
 export function debtZone(debtMin) {
@@ -59,22 +68,6 @@ export function energyPotential(debtMin) {
     if (debtMin <= x1) return Math.round(y0 + ((debtMin - x0) / (x1 - x0)) * (y1 - y0));
   }
   return pts[pts.length - 1][1];
-}
-
-// Suggested sleep need: 75th percentile of nights with data ("your longest
-// typical nights"), rounded to 5 min. Needs at least 7 nights to say
-// anything.
-export function suggestNeed(nights) {
-  const totals = nights
-    .filter((n) => n.hasData)
-    .map((n) => n.totalMin)
-    .sort((a, b) => a - b);
-  if (totals.length < 7) return null;
-  const idx = 0.75 * (totals.length - 1);
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  const p75 = totals[lo] + (totals[hi] - totals[lo]) * (idx - lo);
-  return Math.min(690, Math.max(300, Math.round(p75 / 5) * 5));
 }
 
 // Consistency of sleep timing: circular std-dev of main-session midpoints

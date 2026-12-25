@@ -1,8 +1,8 @@
 {
-  "name": "sleep-checkin",
+  "name": "sleep",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/tests.js"
+    "test": "node tests/tests.js && node tests/sync.test.mjs"
   }
 }

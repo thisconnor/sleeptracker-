@@ -1,8 +1,8 @@
-// charts.js — hand-rolled SVG chart builders.
+// charts.js - hand-rolled SVG chart builders.
 //
 // Color system (validated for CVD + contrast on the dark card surface):
-//   MARK_A #6F82EC (indigo)  — sleep marks, energy fill
-//   MARK_B #D96F30 (amber)   — debt marks, nap accents
+//   MARK_A #6F82EC (indigo)  - sleep marks, energy fill
+//   MARK_B #D96F30 (amber)   - debt marks, nap accents
 // The brighter brand pastels (--accent/--glow) are reserved for strokes,
 // glows and text accents; large filled marks use the validated pair.
 // Identity is never color-alone: naps get a 2px surface gap + legend,
@@ -385,7 +385,7 @@ export function sleepTimesSVG(nights, { height = 190, detail = false } = {}) {
         stroke-dasharray="2 3" opacity="0.7"/>`
     : '';
 
-  // At two-week width, a duration fits under every capsule — staggered on
+  // At two-week width, a duration fits under every capsule - staggered on
   // two baseline rows so neighbors can't collide.
   let durations = '';
   if (showDurations) {

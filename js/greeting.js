@@ -1,4 +1,4 @@
-// greeting.js — the personality layer. Picks a salutation and a short
+// greeting.js - the personality layer. Picks a salutation and a short
 // quip based on time of day and how the user has been sleeping, with a
 // gently sarcastic streak for late nights, all-nighters, and lie-ins.
 // Pure module: no DOM. Picks are stable for a given day (hash of the
@@ -29,34 +29,24 @@ const fmtDur = (min) => {
 // ---------------------------------------------------------------- quips
 
 const QUIPS = {
-  timerSleep: [
-    'This app works best with your eyes closed.',
-    'Checking the sleep app instead of sleeping — noted.',
-    'The timer is running. The sleeping part is on you.',
-  ],
-  timerNap: [
-    'That nap is not going to take itself.',
-    'Nap timer says go. Your phone says goodbye.',
-  ],
-  allNighter: [
-    'No sleep on the books last night. Bold strategy.',
-    'All-nighter, or did the tracking sleep on the job?',
-    'Your pillow has filed a missing-persons report.',
+  notSynced: [
+    'No sleep from your Fitbit yet. Opening Google Health usually fixes it.',
+    'Last night has not synced. Give Google Health a nudge.',
   ],
   longSleep: (min) => [
     `${fmtDur(min)}. The mattress won that round.`,
-    `${fmtDur(min)} — less of a sleep, more of a hibernation.`,
+    `${fmtDur(min)}, less of a sleep, more of a hibernation.`,
     'Your sleep debt just watched you lap it. Twice.',
   ],
   lateNight: (bedAt) => [
-    `Bed at ${bedAt} — the sequel nobody asked for.`,
+    `Bed at ${bedAt}, the sequel nobody asked for.`,
     `${bedAt} bedtime. You and midnight clearly had plans.`,
     `Asleep at ${bedAt}. The melatonin window sends its regards.`,
   ],
   shortSleep: (min) => [
     `${fmtDur(min)} of sleep. Your future self has questions.`,
     `${fmtDur(min)}? That's a nap with ambitions.`,
-    `Running on ${fmtDur(min)} — handle with care today.`,
+    `Running on ${fmtDur(min)}, handle with care today.`,
   ],
   pastBedtime: (ago) => [
     `Your recommended bedtime was ${ago} ago. Just saying.`,
@@ -64,22 +54,22 @@ const QUIPS = {
     'The melatonin window waved goodbye a while back.',
   ],
   nearBedtime: (at) => [
-    `Wind-down time — bedtime lands at ${at}.`,
+    `Wind-down time, bedtime lands at ${at}.`,
     `${at} is the bedtime to beat. Screens down soon; yes, this one too.`,
     'The melatonin window is warming up. Don’t leave it hanging.',
   ],
   justWokeGood: [
-    'Debt in the good zone — whatever you’re doing, keep doing it.',
+    'Debt in the good zone, whatever you’re doing, keep doing it.',
     'Fresh sleep, low debt. Today is yours.',
     'Woke up on the right side of the ledger.',
   ],
   justWoke: (min) => [
-    `Fresh off ${fmtDur(min)} — the grogginess burns off within the hour.`,
+    `Fresh off ${fmtDur(min)}, the grogginess burns off within the hour.`,
     `${fmtDur(min)} banked. Coffee is optional, sunlight isn’t.`,
   ],
   napWindow: [
     'Prime nap real estate for the next little while.',
-    'The afternoon dip is open — a short nap pays real dividends.',
+    'The afternoon dip is open, a short nap pays real dividends.',
   ],
   napped: [
     'Nap logged. Officially operating at bonus energy.',
@@ -90,26 +80,24 @@ const QUIPS = {
     'The good zone suits you.',
   ],
   highDebt: [
-    'That debt number would like a word — tonight, ideally.',
+    'That debt number would like a word, tonight, ideally.',
     'Your sleep debt is compounding. The bank recommends an early night.',
   ],
   morning: ['Ready when you are.', 'One check-in, then coffee.'],
-  afternoon: ['Cruising altitude. Mind the dip.', 'Halfway there — pace yourself.'],
+  afternoon: ['Cruising altitude. Mind the dip.', 'Halfway there, pace yourself.'],
   evening: ['The wind-down approaches.', 'Evenings are for descents, not sprints.'],
 };
 
 // ------------------------------------------------------------- greeting
 
 // Inputs: name (string|null), now (Date), nights (14-night array),
-// plan ({bedtime}), schedule ({wake, zones}), timerKind ('sleep'|'nap'|null),
-// debtMin, needMin.
+// plan ({bedtime}), schedule ({wake, zones}), debtMin, needMin.
 export function pickGreeting({
   name = null,
   now = new Date(),
   nights = [],
   plan = null,
   schedule = null,
-  timerKind = null,
   debtMin = 0,
   needMin = 480,
 } = {}) {
@@ -129,12 +117,8 @@ export function pickGreeting({
   const bedMin = plan ? (plan.bedtime.getTime() - now.getTime()) / MS_PER_MIN : null;
 
   let quip;
-  if (timerKind === 'sleep') {
-    quip = withSeed('ts', QUIPS.timerSleep);
-  } else if (timerKind === 'nap') {
-    quip = withSeed('tn', QUIPS.timerNap);
-  } else if (lastNight && !lastNight.hasData && hour >= 8 && hour < 18 && nights[1]?.hasData) {
-    quip = withSeed('an', QUIPS.allNighter);
+  if (lastNight && !lastNight.hasData && hour >= 8 && hour < 18 && nights[1]?.hasData) {
+    quip = withSeed('ns', QUIPS.notSynced);
   } else if (lastNight?.hasData && lastNight.totalMin >= Math.max(needMin + 90, 600)) {
     quip = withSeed('ls', QUIPS.longSleep(lastNight.totalMin));
   } else if (main && (() => { const m = minuteOfDay(new Date(main.start)); return m >= 90 && m < 300; })()

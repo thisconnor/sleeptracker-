@@ -1,42 +1,21 @@
-// planner.js — the "what should I do about tonight" math, plus the
-// optional calendar-aware pieces. Pure module: no DOM, no network
-// (calendar events arrive as plain {start, end, title} objects).
+// planner.js - what to do about tonight. Pure module.
 
-import { minuteOfDay } from './sessions.js';
+import { minuteOfDay, dateKey } from './sessions.js';
 
 const MS_PER_MIN = 60000;
-const MS_PER_HOUR = 3600000;
 
-// Debt repayment sizing.
-//   auto  — repay ~1/5 of the current debt tonight, in 15-minute steps,
-//           capped at +60 min (beyond an hour mostly buys shallow sleep).
-//           With a calendar-derived free evening (windowMin = minutes of
-//           extra sleep the evening actually fits beyond the need), the fit
-//           can raise that up to +90 min — never past the remaining debt.
-//   fixed — the user's recurring nightly amount, still clamped to the
-//           remaining debt (no point "repaying" into oversleep).
-export function repaymentExtraMin(debtMin, { mode = 'auto', fixedMin = 30, windowMin = null } = {}) {
+// auto  - repay about 1/5 of the debt, in 15-minute steps, at most +60 min
+//         (beyond an hour mostly buys shallow sleep).
+// fixed - the same nightly amount until the debt is gone.
+export function repaymentExtraMin(debtMin, { mode = 'auto', fixedMin = 30 } = {}) {
   if (debtMin <= 0) return 0;
-  const debtCap = Math.round(debtMin);
-  if (mode === 'fixed') {
-    return Math.max(0, Math.min(Math.round(fixedMin / 5) * 5, debtCap));
-  }
-  const extra = windowMin != null
-    ? Math.max(0, Math.min(90, Math.floor(windowMin / 15) * 15)) // fit the real evening
-    : Math.max(0, Math.min(60, Math.round(debtMin / 5 / 15) * 15)); // default pacing
-  return Math.min(extra, debtCap);
+  const extra = mode === 'fixed'
+    ? Math.max(0, Math.round(fixedMin / 5) * 5)
+    : Math.max(0, Math.min(60, Math.round(debtMin / 5 / 15) * 15));
+  return Math.min(extra, Math.round(debtMin));
 }
 
-// How long the evening lets tonight's sleep run beyond the need: from the
-// last event's end (plus a wind-down buffer) to the wake target.
-export const WIND_DOWN_BUFFER_MIN = 45;
-export function eveningWindowMin({ lastEventEnd, wakeTarget, needMin }) {
-  if (!lastEventEnd || !wakeTarget) return null;
-  const earliestBed = lastEventEnd.getTime() + WIND_DOWN_BUFFER_MIN * MS_PER_MIN;
-  return Math.floor((wakeTarget.getTime() - earliestBed) / MS_PER_MIN) - needMin;
-}
-
-// Circular mean of recent main-session wake times, as minute-of-day.
+// Circular mean of recent wake times, as minute-of-day.
 function meanWakeMin(nights, count = 7) {
   const wakes = nights
     .slice(0, count)
@@ -53,154 +32,43 @@ function meanWakeMin(nights, count = 7) {
   return ((Math.atan2(y, x) / (2 * Math.PI)) * 1440 + 1440) % 1440;
 }
 
-const atMinute = (dayDate, min) =>
-  new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), 0, Math.round(min));
+const atMinute = (day, offset, min) =>
+  new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset, 0, Math.round(min));
 
-// Tomorrow's wake target, in priority order:
-//   1. tomorrow's first calendar event minus the prep buffer (if linked)
-//   2. the explicit wake-target setting
-//   3. the average of recent wakes
-//   4. 7:00
-// When both calendar and setting exist, the earlier one wins — better to
-// wake on time for the meeting than to honor a lazier default.
-export function resolveWakeTarget({
-  nights = [],
-  settings = {},
-  now = new Date(),
-  tomorrowFirstEvent = null,
-} = {}) {
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const candidates = [];
-  if (tomorrowFirstEvent) {
-    const t = new Date(tomorrowFirstEvent.getTime() - (settings.prepBufferMin ?? 60) * MS_PER_MIN);
-    const m = minuteOfDay(t);
-    if (m >= 4 * 60 && m <= 12 * 60) candidates.push({ wake: t, source: 'calendar' });
-  }
-  if (settings.wakeTargetMin != null) {
-    candidates.push({ wake: atMinute(tomorrow, settings.wakeTargetMin), source: 'setting' });
-  }
-  if (candidates.length > 0) {
-    candidates.sort((a, b) => a.wake - b.wake);
-    return { wakeTarget: candidates[0].wake, source: candidates[0].source };
-  }
+// If you are still up after midnight, "tonight" is the night you are in, so
+// the next wake is later today. That holds until you have slept, or until
+// less than this much of the night is left.
+const STILL_UP_MIN = 180;
+
+export function resolveWakeTarget({ nights = [], settings = {}, now = new Date() } = {}) {
   const mean = meanWakeMin(nights);
-  if (mean != null) return { wakeTarget: atMinute(tomorrow, mean), source: 'history' };
-  return { wakeTarget: atMinute(tomorrow, 7 * 60), source: 'default' };
+  const [min, source] = settings.wakeTargetMin != null
+    ? [settings.wakeTargetMin, 'setting']
+    : mean != null ? [mean, 'history'] : [7 * 60, 'default'];
+  const today = atMinute(now, 0, min);
+  const main = nights[0]?.mainSession;
+  const sleptToday = Boolean(main) && dateKey(main.end) === dateKey(now);
+  const stillUp = !sleptToday && today - now >= STILL_UP_MIN * MS_PER_MIN;
+  return { wakeTarget: stillUp ? today : atMinute(now, 1, min), source };
 }
 
-// Tonight's plan: recommended bedtime (need + repayment ahead of the wake
-// target) and the caffeine cutoff counted back from that bedtime.
-// lastEventEnd (today's final calendar event) lets auto mode size the
-// repayment to the evening that actually exists.
-export function bedtimePlan({
-  nights = [],
-  settings = {},
-  debtMin = 0,
-  now = new Date(),
-  tomorrowFirstEvent = null,
-  lastEventEnd = null,
-} = {}) {
+export function bedtimePlan({ nights = [], settings = {}, debtMin = 0, now = new Date() } = {}) {
   const needMin = settings.needMin ?? 480;
-  const { wakeTarget, source } = resolveWakeTarget({ nights, settings, now, tomorrowFirstEvent });
+  const { wakeTarget, source } = resolveWakeTarget({ nights, settings, now });
   const mode = settings.repayMode ?? 'auto';
-  const windowMin = mode === 'auto'
-    ? eveningWindowMin({ lastEventEnd, wakeTarget, needMin })
-    : null;
-  const extraMin = repaymentExtraMin(debtMin, {
-    mode,
-    fixedMin: settings.repayFixedMin ?? 30,
-    windowMin,
-  });
+  const extraMin = repaymentExtraMin(debtMin, { mode, fixedMin: settings.repayFixedMin ?? 30 });
   const sleepMin = needMin + extraMin;
   const bedtime = new Date(wakeTarget.getTime() - sleepMin * MS_PER_MIN);
   const caffeineCutoff = new Date(bedtime.getTime() - (settings.caffeineGapMin ?? 600) * MS_PER_MIN);
-  const repayBasis = mode === 'fixed' ? 'fixed' : windowMin != null ? 'auto-calendar' : 'auto';
-  return { wakeTarget, wakeSource: source, extraMin, sleepMin, bedtime, caffeineCutoff, repayBasis };
+  return { wakeTarget, wakeSource: source, extraMin, sleepMin, bedtime, caffeineCutoff, repayBasis: mode };
 }
 
-// ---- calendar helpers ----
-
-// Merge overlapping timed events into busy blocks.
-export function busyBlocks(events) {
-  const sorted = events
-    .filter((e) => e.start instanceof Date && e.end instanceof Date && e.end > e.start)
-    .slice()
-    .sort((a, b) => a.start - b.start);
-  const blocks = [];
-  for (const e of sorted) {
-    const last = blocks[blocks.length - 1];
-    if (last && e.start.getTime() <= last.end.getTime()) {
-      if (e.end > last.end) last.end = new Date(e.end);
-    } else {
-      blocks.push({ start: new Date(e.start), end: new Date(e.end) });
-    }
-  }
-  return blocks;
+// The nap window is what is left of the afternoon dip.
+export function napWindow({ dip, now = new Date(), maxNapMin = 90, minSlotMin = 30 } = {}) {
+  if (!dip) return null;
+  const start = Math.max(dip.start.getTime(), now.getTime());
+  const free = (dip.end.getTime() - start) / MS_PER_MIN;
+  if (free < minSlotMin) return null;
+  const durationMin = Math.round(Math.min(maxNapMin, free));
+  return { start: new Date(start), end: new Date(start + durationMin * MS_PER_MIN), durationMin };
 }
-
-export function dayStartFromEvents(events) {
-  const blocks = busyBlocks(events);
-  return blocks.length ? new Date(blocks[0].start) : null;
-}
-
-// Nap opportunities: free stretches that overlap the afternoon-dip window.
-// With no events at all, the dip window itself is the suggestion.
-export function napSuggestions({
-  events = [],
-  dip,
-  now = new Date(),
-  maxNapMin = 90,
-  minSlotMin = 30,
-} = {}) {
-  if (!dip) return [];
-  const windowStart = Math.max(dip.start.getTime(), now.getTime());
-  const windowEnd = dip.end.getTime();
-  if (windowEnd - windowStart < minSlotMin * MS_PER_MIN) return [];
-
-  const blocks = busyBlocks(events).filter(
-    (b) => b.end.getTime() > windowStart && b.start.getTime() < windowEnd,
-  );
-
-  const free = [];
-  let cursor = windowStart;
-  for (const b of blocks) {
-    if (b.start.getTime() - cursor >= minSlotMin * MS_PER_MIN) {
-      free.push({ start: cursor, end: b.start.getTime() });
-    }
-    cursor = Math.max(cursor, b.end.getTime());
-  }
-  if (windowEnd - cursor >= minSlotMin * MS_PER_MIN) {
-    free.push({ start: cursor, end: windowEnd });
-  }
-
-  return free
-    .map((slot) => {
-      const durationMin = Math.min(maxNapMin, (slot.end - slot.start) / MS_PER_MIN);
-      return {
-        start: new Date(slot.start),
-        end: new Date(slot.start + durationMin * MS_PER_MIN),
-        durationMin: Math.round(durationMin),
-        constrained: blocks.length > 0,
-      };
-    })
-    .sort((a, b) => b.durationMin - a.durationMin);
-}
-
-// Free gaps across the working day (for the day-map view).
-export function freeGaps(events, from, to, minGapMin = 15) {
-  const blocks = busyBlocks(events).filter((b) => b.end > from && b.start < to);
-  const gaps = [];
-  let cursor = from.getTime();
-  for (const b of blocks) {
-    if (b.start.getTime() - cursor >= minGapMin * MS_PER_MIN) {
-      gaps.push({ start: new Date(cursor), end: new Date(b.start) });
-    }
-    cursor = Math.max(cursor, b.end.getTime());
-  }
-  if (to.getTime() - cursor >= minGapMin * MS_PER_MIN) {
-    gaps.push({ start: new Date(cursor), end: new Date(to) });
-  }
-  return gaps;
-}
-
-export const PLANNER_HOURS = { MS_PER_HOUR };

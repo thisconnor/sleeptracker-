@@ -1,4 +1,4 @@
-// icons.js — the app's icon set. Hand-drawn 24x24 strokes, consistent
+// icons.js - the app's icon set. Hand-drawn 24x24 strokes, consistent
 // weight and rounding, so every glyph feels like one family.
 
 const base = (inner, { filled = false } = {}) =>
