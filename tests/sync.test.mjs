@@ -135,7 +135,7 @@ test('full run: saves encrypted, publishes few numbers, then stays quiet', () =>
   assert.ok(!raw.includes('asleepMin') && !raw.includes('2026-12'), 'nothing readable');
   const w = await json(dir, 'widget.json');
   assert.deepEqual(Object.keys(w).sort(), ['at', 'bedtime', 'confident', 'dataThrough', 'debtMin', 'fails', 'lastNight', 'needMin', 'problem', 'v', 'zone']);
-  assert.equal(w.debtMin, 840);
+  assert.equal(w.debtMin, 390, "an hour short every night, faded");
   assert.equal(w.lastNight.asleepMin, 420);
   assert.equal((await run(new Date(+NOW + 1800e3))).changed, false, 'half an hour later, nothing new');
 }));

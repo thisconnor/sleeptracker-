@@ -14,8 +14,13 @@ export const DEBT_MODERATE_MAX_MIN = 10 * 60;
 export const CONFIDENT_NIGHTS = 7;
 export const knownNights = (nights) => nights.filter((n) => n.hasData).length;
 
-// mode 'weighted' = recent nights count more (default);
-// mode 'plain'    = every night counts the same.
+// mode 'weighted' = last night counts in full and older nights fade (default);
+// mode 'plain'    = every night counts in full.
+//
+// The fade gives last night about 15% of the total weight, as RISE does. The
+// total is the faded sum itself, NOT scaled back up to 14 full nights: that
+// scaling made one short night add more than twice the sleep that was lost,
+// and read far above RISE for the same nights and the same sleep need.
 //
 // A night with no data is unknown, not perfect. With 7+ recorded nights,
 // the gaps are assumed to look like the nights we do know. With fewer, that
@@ -32,10 +37,9 @@ export function sleepDebtMin(nights, needMin, mode = 'weighted') {
     owed += w * (needMin - n.totalMin);
   });
   if (knownW === 0) return 0;
-  const gapsPerfect = (nights.length * owed) / allW;
-  const gapsTypical = (nights.length * owed) / knownW;
+  const gapsTypical = owed * (allW / knownW);
   const trust = Math.min(1, knownNights(nights) / CONFIDENT_NIGHTS);
-  return Math.max(0, trust * gapsTypical + (1 - trust) * gapsPerfect);
+  return Math.max(0, trust * gapsTypical + (1 - trust) * owed);
 }
 
 export function debtZone(debtMin) {
