@@ -62,16 +62,9 @@ export function debtSeries(nights, needMin, mode = 'weighted', windowSize = 14) 
   });
 }
 
-// 0-100, piecewise-linear in debt hours: (0h,100) (5h,70) (10h,40) (20h,10).
+// 0-100: every hour of debt costs 5 points, which is what RISE shows.
 export function energyPotential(debtMin) {
-  const pts = [[0, 100], [300, 70], [600, 40], [1200, 10]];
-  if (debtMin <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1];
-    const [x1, y1] = pts[i];
-    if (debtMin <= x1) return Math.round(y0 + ((debtMin - x0) / (x1 - x0)) * (y1 - y0));
-  }
-  return pts[pts.length - 1][1];
+  return Math.max(10, Math.round(100 - debtMin / 12));
 }
 
 // Consistency of sleep timing: circular std-dev of main-session midpoints
