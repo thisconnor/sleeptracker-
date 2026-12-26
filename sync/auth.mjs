@@ -4,6 +4,7 @@
 
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { makeKey } from '../js/vault.js';
@@ -26,12 +27,11 @@ async function setSecret(name, value) {
 }
 
 async function ask(question, { hidden = false } = {}) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  if (hidden) {
-    const write = rl._writeToOutput?.bind(rl);
-    rl._writeToOutput = (s) => { if (s.includes(question)) write?.(s); };
-  }
-  const answer = (await rl.question(question)).trim();
+  // For a hidden answer, readline draws to a stream that goes nowhere.
+  const output = hidden ? new Writable({ write(_chunk, _enc, done) { done(); } }) : process.stdout;
+  const rl = createInterface({ input: process.stdin, output, terminal: true });
+  if (hidden) process.stdout.write(question);
+  const answer = (await rl.question(hidden ? '' : question)).trim();
   rl.close();
   if (hidden) console.log('');
   return answer;
