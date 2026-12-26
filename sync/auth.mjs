@@ -13,11 +13,16 @@ const REPO = 'thisconnor/sleeptracker-';
 const REDIRECT = 'http://127.0.0.1:8765/callback';
 const url64 = (b) => b.toString('base64url');
 const gh = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-const setSecret = (name, value) => { gh(['secret', 'set', name, '--repo', REPO], value); console.log(`  saved ${name}`); };
+const hasGh = (() => { try { gh(['auth', 'status']); return true; } catch { return false; } })();
+const NEW_SECRET = `https://github.com/${REPO}/settings/secrets/actions/new`;
 
-try { gh(['auth', 'status']); } catch {
-  console.error('This needs the GitHub command line tool, signed in. Run: brew install gh && gh auth login');
-  process.exit(1);
+// With the GitHub command line tool, secrets go straight in. Without it, each
+// one is put on the clipboard for the GitHub page, and never shown here.
+async function setSecret(name, value) {
+  if (hasGh) { gh(['secret', 'set', name, '--repo', REPO], value); console.log(`  saved ${name}`); return; }
+  execFileSync('pbcopy', { input: value });
+  execFileSync('open', [NEW_SECRET]);
+  await ask(`  ${name}: copied. On the GitHub page, type that name, paste into Secret, press "Add secret". Then press Return here. `);
 }
 
 async function ask(question, { hidden = false } = {}) {
@@ -72,16 +77,19 @@ if (!body.refresh_token) {
 }
 
 console.log('\nSaving to GitHub:');
-setSecret('GOOGLE_CLIENT_ID', clientId);
-setSecret('GOOGLE_CLIENT_SECRET', clientSecret);
-setSecret('GOOGLE_REFRESH_TOKEN', body.refresh_token);
+await setSecret('GOOGLE_CLIENT_ID', clientId);
+await setSecret('GOOGLE_CLIENT_SECRET', clientSecret);
+await setSecret('GOOGLE_REFRESH_TOKEN', body.refresh_token);
 
 // Keep an existing key: a new one could not open the data already saved.
-if (/^SLEEP_KEY\b/m.test(gh(['secret', 'list', '--repo', REPO]))) {
+const haveKey = hasGh
+  ? /^SLEEP_KEY\b/m.test(gh(['secret', 'list', '--repo', REPO]))
+  : /^y/i.test(await ask('Have you already saved a SLEEP_KEY from an earlier run? (y/N) '));
+if (haveKey) {
   console.log('  kept your existing SLEEP_KEY');
 } else {
   const key = makeKey();
-  setSecret('SLEEP_KEY', key);
+  await setSecret('SLEEP_KEY', key);
   try {
     execFileSync('pbcopy', { input: key });
     console.log('\nYour sleep key is on the clipboard. Paste it into your password manager now.\nThe app asks for it once on your phone, and GitHub will not show it again.');
