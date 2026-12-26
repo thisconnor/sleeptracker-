@@ -1,4 +1,4 @@
-// anim.js — animation helpers. The Motion library (motion.dev, MIT) is
+// anim.js - animation helpers. The Motion library (motion.dev, MIT) is
 // vendored at js/vendor/motion.mjs for fluid springs and scroll-triggered
 // reveals, with a CDN fallback; every helper degrades gracefully (CSS
 // entrance animations, instant jumps) when the library is unavailable or
@@ -20,11 +20,7 @@ export async function loadMotion() {
   try {
     motionMod = await import('../vendor/motion.mjs');
   } catch {
-    try {
-      motionMod = await import('https://cdn.jsdelivr.net/npm/motion@11/+esm');
-    } catch {
-      motionMod = false;
-    }
+    motionMod = false;
   }
   if (motionMod) document.documentElement.classList.add('motion-on');
   return motionMod;
@@ -78,7 +74,7 @@ export function attachPressFeedback(root = document) {
   root.addEventListener('pointercancel', release);
 }
 
-// A brief shooting-star burst from the center of an element — used for
+// A brief shooting-star burst from the center of an element - used for
 // zero-debt days and streak milestones. Waits for Motion if it's still
 // loading; no-op with reduced motion or if the library is unavailable.
 export async function celebrate(originEl) {

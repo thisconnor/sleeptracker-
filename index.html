@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
   <meta name="theme-color" content="#070A18" />
-  <meta name="description" content="A private sleep-debt and energy tracker: Apple Health in, insight out. Your data, your account, no ads." />
+  <meta name="description" content="Sleep debt, energy and tonight's plan from a Fitbit Air." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Sleep" />
-  <title>Sleep Check-in</title>
+  <title>Sleep</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -20,103 +21,36 @@
 
   <div id="splash"><div class="splash-moon"></div></div>
 
-  <!-- ====================================================== onboarding -->
-  <section id="onboarding" class="ob" hidden>
-    <div class="ob-scenes" id="ob-scenes" aria-hidden="true"></div>
-    <header class="ob-top">
-      <div class="ob-brand">
-        <svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true">
-          <path d="M40 16a18 18 0 1 0 8 24 15 15 0 0 1-8-24Z" stroke="url(#brandGrad2)" stroke-width="3" stroke-linejoin="round"/>
-          <defs><linearGradient id="brandGrad2" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#8B9DFF"/><stop offset="1" stop-color="#FFB385"/>
-          </linearGradient></defs>
-        </svg>
-        <span>Sleep Check-in</span>
+  <div class="auth-scene" id="lock-scene" aria-hidden="true" hidden></div>
+
+  <!-- ============================================================ lock -->
+  <section id="lock" class="auth" hidden>
+    <div class="auth-inner">
+      <div class="brand">
+        <h1>Sleep</h1>
+        <p class="sub">Paste your sleep key to open your history. This phone will remember it.</p>
       </div>
-      <button class="btn small" id="ob-skip">Log in</button>
-    </header>
-
-    <div class="ob-track" id="ob-track">
-      <article class="ob-slide">
-        <div class="ob-art" data-icon="moon"></div>
-        <h2>Your sleep, decoded</h2>
-        <p>One glance every morning: how much sleep you owe your body, how today's energy will flow, and exactly what to do about tonight.</p>
-      </article>
-      <article class="ob-slide">
-        <div class="ob-art" data-icon="wave"></div>
-        <h2>Sleep debt, not sleep scores</h2>
-        <p>Your last 14 nights are weighed — recent ones count most — into a single number. Keep it under five hours and your days feel like yours. Naps pay it down; sleeping in offsets it.</p>
-      </article>
-      <article class="ob-slide">
-        <div class="ob-art" data-icon="coffee"></div>
-        <h2>A plan for tonight, every morning</h2>
-        <p>You get a recommended bedtime that gently repays debt, your last-caffeine time, and an energy schedule with the best window for a nap — tuned to your calendar if you link one.</p>
-      </article>
-      <article class="ob-slide">
-        <div class="ob-art" data-icon="pencil"></div>
-        <h2>Track it your way</h2>
-        <p>Sync Apple Health with one tap of an iPhone Shortcut, or use the live timer: tap when you lie down, tap when you wake, confirm, done. Every night is editable — add naps, fix times.</p>
-      </article>
-      <article class="ob-slide">
-        <div class="ob-art" data-icon="shield"></div>
-        <h2>Private by design</h2>
-        <p>Your sleep data belongs to your account alone, check-in links keep it out of reach of any server, and calendar access never leaves your browser. No ads, no tracking, no subscription.</p>
-      </article>
-    </div>
-
-    <div class="ob-dots" id="ob-dots" aria-hidden="true"></div>
-    <div class="ob-actions">
-      <button class="btn primary" id="ob-next">Next</button>
+      <form id="lock-form" class="card auth-card">
+        <label class="field">
+          <span>Sleep key</span>
+          <input id="lock-key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required />
+        </label>
+        <p class="sub error" id="lock-error" role="alert" hidden></p>
+        <div class="btn-row"><button type="submit" class="btn primary">Open</button></div>
+      </form>
+      <button type="button" class="link-btn dim" data-action="try-demo">Look around with demo data</button>
     </div>
   </section>
 
-  <!-- ======================================================= auth gate -->
-  <section id="auth" class="auth" hidden>
-    <div class="auth-scene" id="auth-scene" aria-hidden="true"></div>
+  <!-- ========================================================= problem -->
+  <section id="problem" class="auth" hidden>
     <div class="auth-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="64" height="64" fill="none">
-            <defs>
-              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#8B9DFF"/><stop offset="1" stop-color="#FFB385"/>
-              </linearGradient>
-            </defs>
-            <circle cx="32" cy="32" r="26" stroke="url(#brandGrad)" stroke-width="2.5" opacity=".45"/>
-            <path d="M40 16a18 18 0 1 0 8 24 15 15 0 0 1-8-24Z" stroke="url(#brandGrad)" stroke-width="2.5" stroke-linejoin="round"/>
-          </svg>
-        </div>
-        <h1>Sleep Check-in</h1>
-        <p class="sub">Sleep debt, energy, and tonight's plan — computed from your own data.</p>
+        <h1 id="problem-title"></h1>
+        <p class="sub" id="problem-text"></p>
       </div>
-
-      <form id="auth-form" class="card auth-card">
-        <label class="field">
-          <span>Email</span>
-          <input id="auth-email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" />
-        </label>
-        <label class="field" id="auth-password-field">
-          <span>Password</span>
-          <input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="••••••••" />
-        </label>
-        <p class="sub error" id="auth-error" hidden></p>
-        <p class="sub ok" id="auth-info" hidden></p>
-        <div class="auth-actions">
-          <button type="submit" class="btn primary" id="auth-signin">Sign in</button>
-          <button type="button" class="btn" id="auth-signup">Create account</button>
-        </div>
-        <button type="button" class="btn auth-google" id="auth-google">
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12 10.2v3.9h5.5a4.7 4.7 0 0 1-2 3.1l3.2 2.5c1.9-1.7 3-4.3 3-7.3 0-.7-.1-1.5-.2-2.2H12Z" opacity=".95"/><path fill="currentColor" d="M6.9 13.7a5.9 5.9 0 0 1 0-3.8l-3.3-2.6a10 10 0 0 0 0 9L6.9 14v-.3Z" opacity=".6"/><path fill="currentColor" d="M12 6.6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.6 7.3l3.3 2.6A6 6 0 0 1 12 6.6Z" opacity=".8"/><path fill="currentColor" d="M12 21.5c2.7 0 5-.9 6.7-2.4l-3.2-2.5a6.1 6.1 0 0 1-9.2-2.9l-3.3 2.6a10 10 0 0 0 9 5.2Z" opacity=".7"/></svg>
-          Continue with Google
-        </button>
-        <div class="auth-alt">
-          <button type="button" class="link-btn" id="auth-magic">Email me a magic link instead</button>
-          <button type="button" class="link-btn" id="auth-reset">Forgot password?</button>
-        </div>
-      </form>
-
-      <button type="button" class="link-btn dim" id="auth-guest">Continue without an account →</button>
-      <p class="footnote" id="auth-note"></p>
+      <button type="button" class="btn primary" data-action="retry">Try again</button>
+      <button type="button" class="link-btn dim" data-action="try-demo">Look around with demo data</button>
     </div>
   </section>
 
@@ -135,15 +69,7 @@
 
     <!-- ------------------------------------------------------- Today -->
     <section id="view-today" class="view" hidden>
-      <article class="card" id="welcome-card" hidden>
-        <p class="card-label">Welcome</p>
-        <h2 class="welcome-title">Your morning sleep check-in</h2>
-        <p class="lede">Run the iOS Shortcut after you wake — it reads your last 14 days of Apple Health sleep and opens this page with everything it needs. Sessions sync to your log, so history builds up night after night.</p>
-        <div class="btn-row">
-          <button class="btn primary" data-action="try-demo">See it with demo data</button>
-          <a class="btn" href="https://github.com/thisconnor/sleeptracker-#set-up-the-iphone-shortcut" target="_blank" rel="noopener">Set up the Shortcut</a>
-        </div>
-      </article>
+      <p class="card alert" id="alert" role="status" hidden></p>
 
       <section class="open-block hero" id="debt-hero">
         <div class="debt-aura" aria-hidden="true"></div>
@@ -165,14 +91,6 @@
         </div>
       </section>
 
-      <section class="open-block" id="lognow-card" hidden>
-        <div class="card-head">
-          <p class="card-label">Log now</p>
-          <p class="sub" id="lognow-sub"></p>
-        </div>
-        <div id="lognow-body"></div>
-      </section>
-
       <section class="open-block" id="tonight-card">
         <p class="card-label">Tonight</p>
         <div class="tonight-grid" id="tonight-grid"></div>
@@ -188,15 +106,6 @@
         <ul id="zones-list" class="zones"></ul>
       </section>
 
-      <article class="card" id="daymap-card" hidden>
-        <div class="card-head">
-          <p class="card-label">Your day</p>
-          <p class="sub" id="daymap-sub"></p>
-        </div>
-        <div id="daymap-chart" class="chart chart-tips"></div>
-        <p class="sub" id="daymap-note"></p>
-      </article>
-
       <article class="card">
         <div class="card-head">
           <p class="card-label">Last night</p>
@@ -211,14 +120,6 @@
           <p class="sub"><i class="dot dot-a"></i>sleep <i class="dot dot-b"></i>naps</p>
         </div>
         <div id="history-chart" class="chart chart-tips"></div>
-      </article>
-
-      <article class="card" id="friends-card" hidden>
-        <div class="card-head">
-          <p class="card-label">Friends</p>
-          <span class="sub" id="friends-sub"></span>
-        </div>
-        <div id="friends-body"></div>
       </article>
 
       <p class="footnote" id="data-note" hidden></p>
@@ -258,7 +159,7 @@
           <span class="chip" id="consistency-chip"></span>
         </div>
         <div id="trend-times" class="chart chart-tips"></div>
-        <p class="sub center">Each capsule is one night, bed to wake — a tighter column means a steadier body clock. <i class="dot dot-b"></i>naps</p>
+        <p class="sub center">Each capsule is one night, bed to wake. A tighter column means a steadier body clock. <i class="dot dot-b"></i>naps</p>
       </article>
       <article class="card" id="trend-data-card" hidden>
         <p class="card-label">Every night</p>
@@ -269,116 +170,29 @@
     <!-- ---------------------------------------------------- Settings -->
     <section id="view-settings" class="view" hidden>
       <article class="card">
-        <p class="card-label">Account</p>
-        <div id="acct-body"></div>
+        <p class="card-label">Your plan</p>
+        <div id="settings-plan"></div>
+        <div class="btn-row"><a class="btn small" id="edit-config" target="_blank" rel="noopener">Change on GitHub</a></div>
+        <p class="sub">The app and the widget both use these. Changes show up within the hour.</p>
       </article>
 
       <article class="card">
-        <p class="card-label">Sleep need</p>
-        <div class="stepper">
-          <button id="need-minus" class="step-btn" aria-label="Decrease by 15 minutes">−</button>
-          <span id="need-value" class="need-value">8h</span>
-          <button id="need-plus" class="step-btn" aria-label="Increase by 15 minutes">+</button>
-        </div>
-        <p class="sub" id="need-suggestion" hidden>
-          Your longest typical nights suggest <strong id="suggestion-value"></strong>.
-          <button class="btn small" id="use-suggestion">Use it</button>
-        </p>
-        <p class="sub">Sleep debt is measured against this nightly need.</p>
-      </article>
-
-      <article class="card">
-        <p class="card-label">Tonight's plan</p>
-        <div class="setting-row">
-          <span>Wake target</span>
-          <span class="setting-controls">
-            <input type="time" id="wake-target" step="300" />
-            <label class="mini-check"><input type="checkbox" id="wake-auto" /> auto</label>
-          </span>
-        </div>
-        <div class="setting-row">
-          <span>Caffeine cutoff</span>
-          <span class="setting-controls stepper-mini">
-            <button id="caff-minus" class="step-btn sm" aria-label="Less">−</button>
-            <span id="caff-value">10h</span>
-            <button id="caff-plus" class="step-btn sm" aria-label="More">+</button>
-            <span class="sub">before bed</span>
-          </span>
-        </div>
-        <div class="setting-row" id="prep-row" hidden>
-          <span>Prep before first event</span>
-          <span class="setting-controls stepper-mini">
-            <button id="prep-minus" class="step-btn sm" aria-label="Less">−</button>
-            <span id="prep-value">60m</span>
-            <button id="prep-plus" class="step-btn sm" aria-label="More">+</button>
-          </span>
-        </div>
-        <div class="setting-row">
-          <span>Debt repayment</span>
-          <span class="setting-controls">
-            <div class="segmented" id="repay-mode">
-              <button data-repay="auto" class="active">Auto</button>
-              <button data-repay="fixed">Fixed</button>
-            </div>
-          </span>
-        </div>
-        <div class="setting-row" id="repay-fixed-row" hidden>
-          <span>Repay per night</span>
-          <span class="setting-controls stepper-mini">
-            <button id="repay-minus" class="step-btn sm" aria-label="Less">−</button>
-            <span id="repay-value">30m</span>
-            <button id="repay-plus" class="step-btn sm" aria-label="More">+</button>
-          </span>
-        </div>
-        <p class="sub" id="repay-note"></p>
-        <div class="setting-row">
-          <span>Fall-asleep margin</span>
-          <span class="setting-controls stepper-mini">
-            <button id="margin-minus" class="step-btn sm" aria-label="Less">−</button>
-            <span id="margin-value">15m</span>
-            <button id="margin-plus" class="step-btn sm" aria-label="More">+</button>
-          </span>
-        </div>
-        <p class="sub">The margin is added after you tap "Going to sleep" — it covers the time it takes you to actually fall asleep.</p>
-      </article>
-
-      <article class="card">
-        <p class="card-label">Debt model</p>
-        <div class="segmented" id="debt-mode">
-          <button data-mode="weighted" class="active">Recent-weighted</button>
-          <button data-mode="plain">Plain sum</button>
-        </div>
-        <p class="sub" id="debt-mode-note"></p>
-      </article>
-
-      <article class="card" id="social-card">
-        <p class="card-label">Friends</p>
-        <div id="social-body"></div>
-      </article>
-
-      <article class="card" id="cal-card">
-        <p class="card-label">Google Calendar</p>
-        <div id="cal-body"></div>
-      </article>
-
-      <article class="card">
-        <p class="card-label">Data</p>
-        <p class="sub">Your Shortcut's link (step 5 of the README recipe):</p>
-        <code class="snippet" id="url-snippet"></code>
+        <p class="card-label">Fitbit sync</p>
+        <div id="settings-sync"></div>
         <div class="btn-row">
-          <button class="btn small" id="copy-snippet">Copy</button>
-          <span class="sub ok" id="copy-done" hidden>Copied</span>
+          <button class="btn small" data-action="retry">Check for new sleep</button>
+          <a class="btn small" id="run-sync" target="_blank" rel="noopener">Run a sync on GitHub</a>
         </div>
-        <textarea id="paste-box" rows="2" placeholder="Paste a check-in link…" spellcheck="false"></textarea>
-        <div class="btn-row">
-          <button class="btn small" id="paste-btn">Load pasted data</button>
-          <button class="btn small" id="demo-btn">Demo data</button>
-          <button class="btn small" id="export-btn">Export JSON</button>
-        </div>
-        <p class="sub error" id="paste-error" hidden></p>
+        <p class="sub">Missing a night? Open Google Health first so the band can hand it over. Fix wrong times there too, and they will update here.</p>
       </article>
 
-      <p class="footnote">Sleep data syncs only to <em>your</em> account and is protected by row-level security. Check-in links keep the data after the&nbsp;#, which never reaches any server. Calendar access, if linked, stays entirely in this browser.</p>
+      <article class="card">
+        <p class="card-label">This phone</p>
+        <div class="btn-row">
+          <button class="btn small" id="export-btn">Export my data</button>
+          <button class="btn small danger" data-action="forget-key">Lock this phone</button>
+        </div>
+      </article>
     </section>
 
     <!-- -------------------------------------------------------- tabs -->
@@ -389,37 +203,6 @@
       <button data-view="settings" class="tab"><span class="tab-icon" data-icon="gear"></span>Settings</button>
     </nav>
   </main>
-
-  <!-- ------------------------------------------------- session editor -->
-  <dialog id="editor" class="sheet">
-    <div class="sheet-head">
-      <h2 id="editor-title">Edit sleep</h2>
-      <button class="icon-btn" id="editor-close" aria-label="Close"><span data-icon="x"></span></button>
-    </div>
-    <form id="editor-form">
-      <div class="segmented" id="edit-kind">
-        <button type="button" data-kind="sleep" class="active">Sleep</button>
-        <button type="button" data-kind="nap">Nap</button>
-      </div>
-      <label class="field">
-        <span>Fell asleep</span>
-        <input type="datetime-local" id="edit-start" required />
-      </label>
-      <label class="field">
-        <span>Woke up</span>
-        <input type="datetime-local" id="edit-end" required />
-      </label>
-      <p class="sub" id="edit-duration"></p>
-      <p class="sub" id="edit-note" hidden></p>
-      <p class="sub error" id="edit-error" hidden></p>
-      <div class="btn-row spread">
-        <button type="button" class="btn danger small" id="edit-delete" hidden>Delete</button>
-        <span style="flex:1"></span>
-        <button type="button" class="btn small" id="edit-cancel">Cancel</button>
-        <button type="submit" class="btn primary small" id="edit-save">Save</button>
-      </div>
-    </form>
-  </dialog>
 
   <div id="toast" class="toast" hidden></div>
 </body>

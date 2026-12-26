@@ -1,4 +1,4 @@
-// scenes.js — original layered SVG "dusk" artscapes used behind the
+// scenes.js - original layered SVG "dusk" artscapes used behind the
 // onboarding carousel and login screen. Vector gradients + silhouettes
 // render soft and photographic under transparency and backdrop blur,
 // weigh ~2KB each, and need no external assets or licenses.
@@ -34,7 +34,7 @@ const wrap = (id, inner) => `
     ${inner.replaceAll('__ID__', id)}
   </svg>`;
 
-// 1 — mountain ridges at dusk, first stars out.
+// 1 - mountain ridges at dusk, first stars out.
 export const duskPeaks = () => wrap('dp', `
   <defs>
     <linearGradient id="__ID__sky" x1="0" y1="0" x2="0" y2="1">
@@ -54,7 +54,7 @@ export const duskPeaks = () => wrap('dp', `
   <ellipse cx="30" cy="128" rx="26" ry="3.5" fill="#fff" opacity="0.05"/>
   <ellipse cx="72" cy="120" rx="20" ry="2.5" fill="#fff" opacity="0.04"/>`);
 
-// 2 — a low moon over calm water, reflection shimmering.
+// 2 - a low moon over calm water, reflection shimmering.
 export const moonSea = () => wrap('ms', `
   <defs>
     <linearGradient id="__ID__sky" x1="0" y1="0" x2="0" y2="1">
@@ -84,7 +84,7 @@ export const moonSea = () => wrap('ms', `
   </g>
   <rect y="127" width="100" height="1" fill="#9BA6E8" opacity="0.35"/>`);
 
-// 3 — ember horizon: the sun's last light under banded clouds.
+// 3 - ember horizon: the sun's last light under banded clouds.
 export const emberHorizon = () => wrap('eh', `
   <defs>
     <linearGradient id="__ID__sky" x1="0" y1="0" x2="0" y2="1">
@@ -106,7 +106,7 @@ export const emberHorizon = () => wrap('eh', `
   <path d="M62 84 q2 -2 4 0 M66 84 q2 -2 4 0" stroke="#0B0A18" stroke-width="0.6" fill="none" opacity="0.7"/>
   <rect y="160" width="100" height="18" fill="#05070F"/>`);
 
-// 4 — pines under a deep night sky, fireflies drifting.
+// 4 - pines under a deep night sky, fireflies drifting.
 export const pineNight = () => wrap('pn', `
   <defs>
     <linearGradient id="__ID__sky" x1="0" y1="0" x2="0" y2="1">
@@ -133,7 +133,7 @@ export const pineNight = () => wrap('pn', `
     <circle cx="14" cy="164" r="0.7" opacity="0.75"/>
   </g>`);
 
-// 5 — deep starfield with a soft galactic band and one shooting star.
+// 5 - deep starfield with a soft galactic band and one shooting star.
 export const starfield = () => wrap('sf', `
   <defs>
     <linearGradient id="__ID__sky" x1="0" y1="0" x2="0" y2="1">

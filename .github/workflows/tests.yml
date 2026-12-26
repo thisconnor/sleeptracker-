@@ -1,0 +1,20 @@
+name: Tests
+
+on:
+  push:
+    branches-ignore: [data]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/tests.js
+      - run: node tests/sync.test.mjs

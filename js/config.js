@@ -1,12 +1,14 @@
-// config.js — deployment configuration.
+// config.js - where the app reads its data. No secrets belong here.
 //
-// These values are public by design: the publishable key is guarded by the
-// database's row-level-security policies, and the Google client ID only
-// identifies the app. The secrets (Supabase service_role / secret keys,
-// Google client secret) live in their dashboards and must never be here.
+// The sync job force-pushes two files to the `data` branch:
+//   nights.json  encrypted sleep history (needs the key saved on the phone)
+//   widget.json  the few headline numbers the Home Screen widget shows
+// To host the data elsewhere, change DATA_URL and nothing else.
 
-export const CONFIG = {
-  SUPABASE_URL: 'https://ixpghtttwprullumnxmv.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_5zaLhC-6yLWYgHtju2pD4g__Lv_VsJk',
-  GOOGLE_CLIENT_ID: '819192713659-7svehq7vtvavsb6bv70d3fgqh8oagi59.apps.googleusercontent.com',
-};
+const local = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname);
+
+export const DATA_URL = local
+  ? './_data/'
+  : 'https://raw.githubusercontent.com/thisconnor/sleeptracker-/data/';
+
+export const REPO_URL = 'https://github.com/thisconnor/sleeptracker-';

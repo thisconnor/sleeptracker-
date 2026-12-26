@@ -1,8 +1,8 @@
-// streaks.js — good-zone streak math. Pure module: no DOM.
+// streaks.js - good-zone streak math. Pure module: no DOM.
 //
 // A streak night is one where sleep was actually recorded AND the debt
 // reading that morning was in the good zone (≤5h). A night with no data
-// breaks the streak — the streak rewards both sleeping well and showing up.
+// breaks the streak - the streak rewards both sleeping well and showing up.
 
 const GOOD_MAX_MIN = 300;
 
@@ -12,7 +12,7 @@ export function goodZoneStreaks(nights, series) {
   const ok = (i) => nights[i]?.hasData && (series[i] ?? Infinity) <= GOOD_MAX_MIN;
 
   let current = 0;
-  // Today's night may simply not be synced yet — a gap at index 0 doesn't
+  // Today's night may simply not be synced yet - a gap at index 0 doesn't
   // break yesterday's streak, it just doesn't extend it.
   let i = 0;
   if (!nights[0]?.hasData && nights[1]?.hasData) i = 1;
@@ -37,7 +37,7 @@ export function celebrationFor({ debtMin, streaks, hasAnyData }) {
     return { id: 'zero-debt', message: 'Sleep debt: zero. The ledger is clean ✦' };
   }
   if (streaks && STREAK_MILESTONES.includes(streaks.current)) {
-    const record = streaks.current >= streaks.best ? ' — a personal best' : '';
+    const record = streaks.current >= streaks.best ? ', a personal best' : '';
     return {
       id: `streak-${streaks.current}`,
       message: `${streaks.current} good-zone nights in a row${record} ✦`,
