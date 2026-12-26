@@ -53,12 +53,10 @@ test('debt zones', () => {
   assertEq(debtZone(601), 'high');
 });
 
-test('energy potential breakpoints and clamping', () => {
+test('energy potential loses 5 points per hour of debt', () => {
   assertEq(energyPotential(0), 100);
-  assertEq(energyPotential(300), 70);
-  assertEq(energyPotential(450), 55);
-  assertEq(energyPotential(600), 40);
-  assertEq(energyPotential(1200), 10);
+  assertEq(energyPotential(300), 75);
+  assertEq(energyPotential(600), 50);
   assertEq(energyPotential(5000), 10);
 });
 

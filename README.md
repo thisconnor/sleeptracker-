@@ -16,7 +16,7 @@ Fitbit Air > Google Health app > Google Health API > GitHub Actions > data branc
 
 1. **Google Cloud**: enable the *Google Health API*. On the consent screen, set the app to **In production** (in Testing, access expires after 7 days). Create an OAuth client of type **Web application** with the redirect address `http://127.0.0.1:8765/callback`.
 2. **Mac**: with [`gh`](https://cli.github.com) signed in, run `node sync/auth.mjs`. Approve with the Google account the Fitbit uses. The script stores the secrets in GitHub and puts your sleep key on the clipboard. Save the key in a password manager.
-3. **Optional, RISE nights**: add a repository secret `SEED_NIGHTS`, one night per line as `wake-date bed-wake asleep`, for example `2026-12-24 01:30-09:05 7:10`. They only fill days without Fitbit data.
+3. **Optional, RISE nights**: add a repository secret `SEED_NIGHTS`, one night per line as `wake-date bed-wake [asleep] [+naps]`, for example `2026-12-24 01:30-09:05 7:10 +0:45`. They only fill days without Fitbit data.
 4. **GitHub**: Actions > Sleep sync > Run workflow.
 5. **iPhone**: open the site in Safari, Share > Add to Home Screen, open it from there and paste the key.
 

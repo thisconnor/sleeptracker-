@@ -113,6 +113,7 @@ test('RISE nights fill gaps only, and step aside for the Fitbit', () => {
   const seeds = parseSeeds('2026-12-24 01:30-09:05 7:10\n2026-12-25 23:40-07:10');
   assert.equal(seeds[0].asleepMin, 430);
   assert.equal(seeds[1].asleepMin, 450, 'bedtime before midnight belongs to the evening before');
+  assert.equal(parseSeeds('2026-12-22 01:00-09:00 +1:05')[0].asleepMin, 545, 'naps add to the day');
   const rows = mergeSync([], [toRow(night(0))], since, seeds);
   assert.deepEqual(rows.map((r) => r.source), ['seed', 'fitbit']);
   assert.throws(() => parseSeeds('yesterday, 8h'));

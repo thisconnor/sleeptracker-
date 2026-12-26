@@ -1,6 +1,6 @@
 // main.js - load, unlock, render. Read-only: the Fitbit is the only input.
 
-import { DATA_URL, REPO_URL } from './config.js';
+import { dataUrls, REPO_URL } from './config.js';
 import { open as openVault, looksLikeKey } from './vault.js';
 import { rowFromJSON } from './store.js';
 import { computeAll } from './compute.js';
@@ -39,10 +39,23 @@ const state = {
 // ---------------------------------------------------------------- data
 
 async function getJSON(url) {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: { Accept: 'application/vnd.github.raw+json, application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+// The first address that answers wins. "Not there" is an answer.
+async function getData(file) {
+  let last;
+  for (const url of dataUrls(file)) {
+    try { return await getJSON(url); } catch (err) { last = err; }
+  }
+  throw last;
 }
 
 // The network copy, or the last one this phone saw. The cached copy is the
@@ -51,8 +64,8 @@ async function download() {
   try {
     const [settings, box, widget] = await Promise.all([
       getJSON('./config.json'),
-      getJSON(`${DATA_URL}nights.json`),
-      getJSON(`${DATA_URL}widget.json`),
+      getData('nights.json'),
+      getData('widget.json'),
     ]);
     if (!settings) throw new Error('config.json is missing');
     if (box) set(CACHE, JSON.stringify({ settings, box, widget }));
@@ -68,7 +81,7 @@ async function load() {
   if (state.isDemo) return;
   let data;
   try { data = await download(); } catch {
-    ui.showProblem('Can\u2019t reach your sleep data', 'Check your connection, then try again.');
+    ui.showProblem('Can\u2019t reach your sleep data', 'GitHub isn\u2019t answering, or you\u2019re offline. Try again in a minute.');
     return;
   }
   if (!data.box) {

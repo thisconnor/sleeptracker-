@@ -18,22 +18,24 @@ const readJSON = async (path) => {
   }
 };
 
-// Nights typed in from RISE, one per line: wake date, bed-wake, asleep.
-//   2026-12-24 01:30-09:05 7:10
+// Nights typed in from RISE, one per line: wake date, bed-wake, then
+// optionally time asleep and "+" naps that day (RISE keeps no nap times).
+//   2026-12-24 01:30-09:05 7:10 +1:05
 export function parseSeeds(text) {
   const rows = [];
   for (const line of String(text ?? '').split(/[\n;]+/).map((l) => l.trim()).filter(Boolean)) {
-    const m = /^(\d{4})-(\d\d)-(\d\d)\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)(?:\s+(\d{1,2}):(\d\d))?$/.exec(line);
-    if (!m) throw new Error('SEED_NIGHTS has a line that is not "YYYY-MM-DD HH:MM-HH:MM H:MM".');
+    const m = /^(\d{4})-(\d\d)-(\d\d)\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)(?:\s+(\d{1,2}):(\d\d))?(?:\s+\+(\d{1,2}):(\d\d))?$/.exec(line);
+    if (!m) throw new Error('SEED_NIGHTS has a line that is not "YYYY-MM-DD HH:MM-HH:MM [H:MM] [+H:MM]".');
     const [y, mo, d, h1, m1, h2, m2] = m.slice(1, 8).map(Number);
     const end = new Date(y, mo - 1, d, h2, m2);
     let start = new Date(y, mo - 1, d, h1, m1);
     if (start >= end) start = new Date(y, mo - 1, d - 1, h1, m1);
     const span = (end - start) / 60000;
     const asleep = m[8] != null ? Number(m[8]) * 60 + Number(m[9]) : span;
+    const naps = m[10] != null ? Number(m[10]) * 60 + Number(m[11]) : 0;
     rows.push({
       id: `seed-${m[1]}${m[2]}${m[3]}`, start, end, kind: 'sleep',
-      asleepMin: Math.round(Math.min(asleep, span)), inBedMin: null, stages: null,
+      asleepMin: Math.round(Math.min(asleep, span) + naps), inBedMin: null, stages: null,
       source: 'seed', localDate: `${m[1]}-${m[2]}-${m[3]}`,
     });
   }
