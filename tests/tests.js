@@ -23,15 +23,19 @@ test('debt is zero when need is met exactly', () => {
   assertClose(sleepDebtMin(exactNights(480), 480), 0, 1e-9);
 });
 
-test('uniform one-hour shortfall reads as its true cumulative 14h', () => {
-  assertClose(sleepDebtMin(exactNights(420), 480), 840, 1e-6);
+test('an hour lost last night adds an hour, and the same hour fades with age', () => {
+  const shortBy2hAt = (i) => {
+    const nights = exactNights(480);
+    nights[i] = night(360);
+    return sleepDebtMin(nights, 480);
+  };
+  assertClose(shortBy2hAt(0), 120, 1e-9, 'last night counts in full');
+  for (let i = 1; i < 14; i++) assert(shortBy2hAt(i) < shortBy2hAt(i - 1), 'older counts less');
+  assertClose(1 / SUM_W, 0.15, 0.005, 'last night is about 15% of the weight');
 });
 
-test('a single 2h-short last night reads ~4.31h (15% recency weight)', () => {
-  const nights = exactNights(480);
-  nights[0] = night(360);
-  assertClose(sleepDebtMin(nights, 480), (14 * 120) / SUM_W, 1e-6);
-  assertClose((14 * 120) / SUM_W, 258.6, 0.2);
+test('a steady one-hour shortfall settles near 6.5h, not 14h', () => {
+  assertClose(sleepDebtMin(exactNights(420), 480) / 60, 6.5, 0.05);
 });
 
 test('oversleep offsets debt and the total clamps at zero', () => {
@@ -217,9 +221,9 @@ test('celebrations: zero debt and milestone streaks, once each', () => {
 test('missing nights are unknown, not perfect', () => {
   const short = (known) => sleepDebtMin(
     Array.from({ length: 14 }, (_, i) => (i < known ? night(390) : night(0, false))), 480) / 60;
-  assertClose(short(14), 21, 0.01, 'full record');
-  assertClose(short(7), 21, 0.01, 'half a record of the same habit reads the same');
-  assert(short(1) > 3 && short(1) < 7, `one night stays modest, got ${short(1)}`);
+  assertClose(short(14), 1.5 * SUM_W, 0.01, 'full record');
+  assertClose(short(7), 1.5 * SUM_W, 0.01, 'half a record of the same habit reads the same');
+  assert(short(1) >= 1.5 && short(1) < 4, `one night stays modest, got ${short(1)}`);
   for (let k = 1; k < 14; k++) assert(short(k + 1) >= short(k) - 1e-9, 'no jumps down as nights arrive');
   assertEq(sleepDebtMin(Array.from({ length: 14 }, () => night(0, false)), 480), 0, 'no data');
 });

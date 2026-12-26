@@ -24,7 +24,7 @@ Keep Bluetooth and Background App Refresh on for Google Health, and don't swipe 
 
 ## The maths
 
-- **Sleep debt**: need minus sleep over 14 nights. Last night weighs about 15% and older nights less, scaled so a steady one-hour shortfall reads as 14 hours. Naps and long nights pay it down. RISE describes the same window and weight but does not publish its formula, so expect close, not identical.
+- **Sleep debt**: need minus sleep over 14 nights. Last night counts in full (about 15% of the total weight) and older nights fade, so a steady one-hour shortfall settles near 6.5 hours. Naps and long nights pay it down. RISE describes the same window and weight but does not publish its formula, so expect close, not identical.
 - **Missing nights** are treated as unknown, not as perfect. With 7 or more recorded nights they are assumed to be like the rest. Below that the app says it is a rough guess.
 - **Tonight**: wake target minus need minus repayment (a fifth of the debt, at most 60 minutes). Still up after midnight, "tonight" is the night you are in.
 - **Corrections**: Google is the source of truth. A night that first arrives half finished is replaced, and an edit or deletion in Google Health carries over.
