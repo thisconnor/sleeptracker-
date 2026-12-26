@@ -13,18 +13,24 @@ export function computeAll(rows, settings, now = new Date()) {
   const nightsLong = nightsFromRows(rows, now, 92);
   const nights14 = nightsLong.slice(0, 14);
   const { needMin, debtMode: mode } = settings;
-  const debtMin = sleepDebtMin(nights14, needMin, mode);
+  // Until today's sleep is in, today is not a missing night: he is still up,
+  // or the band has not synced. So the debt holds at its last value, as it
+  // does in RISE. At the next midnight an empty day does become a gap.
+  const waiting = nightsLong[0].hasData ? 0 : 1;
+  const settled = nightsLong.slice(waiting, waiting + 14);
+  const debtMin = sleepDebtMin(settled, needMin, mode);
   const seriesLong = debtSeries(nightsLong, needMin, mode);
+  seriesLong[0] = debtMin;
   const energy = energyPotential(debtMin);
   const schedule = buildSchedule(nights14, needMin, energy, now);
-  const known = knownNights(nights14);
+  const known = knownNights(settled);
   return {
     now,
     needMin,
     nights14,
     nightsLong,
     debtMin,
-    prevDebtMin: seriesLong[1] ?? NaN,
+    prevDebtMin: seriesLong[waiting + 1] ?? NaN,
     seriesLong,
     zone: debtZone(debtMin),
     known,

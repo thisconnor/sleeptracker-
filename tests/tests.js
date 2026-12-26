@@ -10,6 +10,7 @@ import { demoStoreRows } from '../js/demo.js';
 import { pickGreeting } from '../js/greeting.js';
 import { goodZoneStreaks, celebrationFor } from '../js/streaks.js';
 import { nightsFromRows } from '../js/store.js';
+import { computeAll } from '../js/compute.js';
 import { repaymentExtraMin, bedtimePlan, napWindow } from '../js/planner.js';
 
 const D = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi);
@@ -263,6 +264,22 @@ test('nap window is what is left of the dip', () => {
   assertEq(napWindow({ dip, now: D(2026, 12, 24, 12) }).durationMin, 90);
   assertEq(+napWindow({ dip, now: D(2026, 12, 24, 16, 30) }).start, +D(2026, 12, 24, 16, 30));
   assertEq(napWindow({ dip, now: D(2026, 12, 24, 17, 15) }), null);
+});
+
+test('debt holds past midnight until today\u2019s sleep is in, then moves', () => {
+  const row = (day, h) => ({
+    id: `r${day}`, start: D(2026, 12, day, 1), end: D(2026, 12, day, 1 + h), kind: 'sleep',
+    asleepMin: h * 60, inBedMin: null, stages: null, source: 'fitbit', localDate: `2026-12-${day}`,
+  });
+  const rows = Array.from({ length: 14 }, (_, i) => row(12 + i, i % 2 ? 6 : 8));
+  const at = (now, list = rows) => computeAll(list, { needMin: 480, debtMode: 'weighted' }, now);
+  const evening = at(D(2026, 12, 25, 23, 50));
+  const afterMidnight = at(D(2026, 12, 26, 0, 6));
+  assertEq(afterMidnight.debtMin, evening.debtMin);
+  assertEq(afterMidnight.prevDebtMin, evening.prevDebtMin);
+  assertEq(afterMidnight.missingCount, 0);
+  assert(at(D(2026, 12, 26, 9), [...rows, row(26, 5)]).debtMin > evening.debtMin, 'a short night adds');
+  assertEq(at(D(2026, 12, 27, 0, 6)).missingCount, 1, 'a skipped night is a gap from the next day');
 });
 
 test('greeting: an unsynced morning points at Google Health', () => {
